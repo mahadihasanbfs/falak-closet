@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { mapPathaoStatusToOrderStatus } from '@/lib/shipping/pathao';
-import { adjustStockForOrderItems, serializeOrder } from '@/lib/orders';
-import { broadcastSocketEventServer } from '@/lib/socketServerBroadcast';
+import { applyCourierUpdate } from '@/lib/courierSync';
 
 const INTEGRATION_SECRET =
   process.env.PATHAO_WEBHOOK_SECRET || 'f3992ecc-59da-4cbe-a049-a13da2018d51';
@@ -37,6 +35,16 @@ export async function GET() {
  */
 export async function POST(req: NextRequest) {
   try {
+    // Pathao signs webhooks with the integration secret. A wrong signature is rejected;
+    // set PATHAO_WEBHOOK_REQUIRE_SIGNATURE=true to also reject unsigned requests.
+    const signature = req.headers.get('x-pathao-signature');
+    if (signature !== null && signature !== INTEGRATION_SECRET) {
+      return NextResponse.json({ success: false, error: 'Invalid webhook signature' }, { status: 401 });
+    }
+    if (signature === null && process.env.PATHAO_WEBHOOK_REQUIRE_SIGNATURE === 'true') {
+      return NextResponse.json({ success: false, error: 'Missing webhook signature' }, { status: 401 });
+    }
+
     const body = await req.json().catch(() => null);
 
     // If empty payload or handshake test
@@ -50,7 +58,7 @@ export async function POST(req: NextRequest) {
     // Extract fields from Pathao webhook payload
     const consignmentId = body.consignment_id || body.consignmentId || body.consignment_number;
     const merchantOrderId = body.merchant_order_id || body.merchantOrderId || body.order_id;
-    const rawPathaoStatus = String(body.order_status || body.status || body.event_type || '').trim();
+    const rawPathaoStatus = String(body.event || body.event_type || body.order_status_slug || body.order_status || body.status || '').trim();
 
     // Integration handshake event (or missing order IDs during Pathao verification test)
     if (!consignmentId && !merchantOrderId) {
@@ -88,61 +96,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const mapped = mapPathaoStatusToOrderStatus(rawPathaoStatus);
-    const oldStatus = order.status;
-    const newStatus = mapped.status;
-
-    // Update order data
-    const updateData: Record<string, unknown> = {
-      courierStatus: rawPathaoStatus,
-      status: newStatus,
-    };
-
-    if (mapped.markAsPaid && order.paymentStatus !== 'Paid') {
-      updateData.paymentStatus = 'Paid';
-    }
-
-    if (consignmentId && !order.consignmentId) {
-      updateData.consignmentId = String(consignmentId);
-    }
-
-    const updatedOrder = await prisma.order.update({
-      where: { id: order.id },
-      data: updateData,
-    });
-
-    // Auto-restock product inventory if order transitioned to restock status (Cancelled, Returned, Refunded, Payment Failed, Failed Delivery)
-    const isRestock = (st: string) =>
-      st === 'Cancelled' ||
-      st === 'Returned' ||
-      st === 'Refunded' ||
-      st === 'Payment Failed' ||
-      st === 'Failed Delivery';
-
-    if (isRestock(newStatus) && !isRestock(oldStatus)) {
-      try {
-        await adjustStockForOrderItems(order.items, 'increase');
-        console.log(`[Pathao Webhook] Restocked product items for order #${order.orderNumber} (status: ${newStatus})`);
-      } catch (stockErr) {
-        console.error('[Pathao Webhook] Stock restock error:', stockErr);
-      }
-    } else if (!isRestock(newStatus) && isRestock(oldStatus)) {
-      try {
-        await adjustStockForOrderItems(order.items, 'decrease');
-        console.log(`[Pathao Webhook] Re-deducted product items for order #${order.orderNumber} (status: ${newStatus})`);
-      } catch (stockErr) {
-        console.error('[Pathao Webhook] Stock deduction error:', stockErr);
-      }
-    }
-
-    const serialized = serializeOrder(updatedOrder);
-    void broadcastSocketEventServer('order_updated', serialized);
+    const change = await applyCourierUpdate(order, rawPathaoStatus, consignmentId ? String(consignmentId) : undefined);
 
     return createWebhookResponse(
       {
         success: true,
-        message: `Order #${order.orderNumber} status updated to ${newStatus} (Courier: ${rawPathaoStatus})`,
-        order: serialized,
+        message: change
+          ? `Order #${order.orderNumber}: ${change.from} → ${change.to} (Courier: ${change.courierStatus})`
+          : `Order #${order.orderNumber}: no change (Courier: ${rawPathaoStatus})`,
       },
       202
     );

@@ -395,3 +395,16 @@ export function getProductVariationPrice(
 
   return basePrice;
 }
+
+/**
+ * A product has an active "combo" offer when it carries at least one valid
+ * quantity-tier discount (buy N → save ৳X). Storefront hides the separate
+ * "free delivery" tag for these so the two offers never compete.
+ */
+export function hasComboOffer(product?: { tierDiscounts?: { minQuantity: number; discountAmount: number }[] | null } | null): boolean {
+  return Array.isArray(product?.tierDiscounts)
+    ? (product!.tierDiscounts as { minQuantity: number; discountAmount: number }[]).some(
+        (t) => Number(t.minQuantity) > 0 && Number(t.discountAmount) > 0
+      )
+    : false;
+}

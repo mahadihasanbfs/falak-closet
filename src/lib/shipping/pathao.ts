@@ -612,3 +612,39 @@ export function mapPathaoStatusToOrderStatus(rawPathaoStatus: string): {
     courierStatus: rawPathaoStatus || 'Processing',
   };
 }
+
+/** True when Pathao API credentials are present (not placeholders). */
+export function isPathaoConfigured(): boolean {
+  const c = getPathaoConfig();
+  return Boolean(c.clientId && c.clientSecret && !c.clientId.includes('your-pathao'));
+}
+
+export interface PathaoOrderInfo {
+  consignment_id: string;
+  merchant_order_id?: string;
+  order_status?: string;
+  order_status_slug?: string;
+  updated_at?: string;
+}
+
+/**
+ * Live status of one consignment (never cached).
+ * GET /aladdin/api/v1/orders/{consignment_id}/info
+ */
+export async function getPathaoOrderInfo(consignmentId: string): Promise<PathaoOrderInfo> {
+  const config = getPathaoConfig();
+  const token = await getPathaoAccessToken();
+  const res = await fetch(`${config.baseUrl}/aladdin/api/v1/orders/${encodeURIComponent(consignmentId)}/info`, {
+    method: 'GET',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) {
+    throw new Error(`Pathao order info error (${res.status})`);
+  }
+  const json = await res.json();
+  const data = json?.data;
+  if (!data) throw new Error('Pathao order info returned no data');
+  return data as PathaoOrderInfo;
+}

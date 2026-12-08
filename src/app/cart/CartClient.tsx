@@ -205,7 +205,7 @@ export default function CartClient() {
                         </span>
                       ) : (
                         <span>
-                          Buy <strong className="text-[#A80C14] font-mono text-sm">{quantityFreeDelivery.requiredQty - quantityFreeDelivery.currentQty}</strong> more of <strong className="text-stone-900">"{quantityFreeDelivery.productName}"</strong> for FREE Delivery!
+                          Buy <strong className="text-[#A80C14] font-mono text-sm">{quantityFreeDelivery.requiredQty - quantityFreeDelivery.currentQty}</strong> more of <strong className="text-stone-900">&quot;{quantityFreeDelivery.productName}&quot;</strong> for FREE Delivery!
                         </span>
                       )
                     ) : (

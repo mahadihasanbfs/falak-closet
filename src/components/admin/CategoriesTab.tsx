@@ -25,6 +25,7 @@ import { useCategories, notifyCategoriesUpdated } from '@/lib/useCategories';
 import { taxonomyMatches } from '@/lib/utils';
 import { Product } from '@/data/products';
 import { ImageUploader } from '@/components/ui/ImageUploader';
+import { SmartImage } from '@/components/ui/SmartImage';
 
 interface CategoriesTabProps {
   products?: Product[];
@@ -367,7 +368,7 @@ export function CategoriesTab({ products = [], onRefreshProducts }: CategoriesTa
               <div className="space-y-3">
                 {cat.image ? (
                   <div className="relative w-full h-32 rounded-2xl overflow-hidden bg-stone-100 border border-stone-200/60">
-                    <img src={cat.image} alt={cat.name} className="object-cover w-full h-full" />
+                    <SmartImage src={cat.image} alt={cat.name} fill sizes="(max-width: 768px) 100vw, 400px" className="object-cover" />
                   </div>
                 ) : null}
 
@@ -565,10 +566,12 @@ export function CategoriesTab({ products = [], onRefreshProducts }: CategoriesTa
                 <div className="flex items-center gap-3 pt-1">
                   {catFormData.image ? (
                     <div className="relative w-20 h-20 rounded-2xl border border-stone-300 overflow-hidden bg-stone-100 group shrink-0 shadow-xs">
-                      <img
+                      <SmartImage
                         src={catFormData.image}
                         alt="Category Cover Preview"
-                        className="w-full h-full object-cover"
+                        fill
+                        sizes="80px"
+                        className="object-cover"
                       />
                       <button
                         type="button"
@@ -649,7 +652,7 @@ export function CategoriesTab({ products = [], onRefreshProducts }: CategoriesTa
                 Delete Taxonomy Item?
               </h3>
               <p className="text-xs text-stone-500 mt-1">
-                Are you sure you want to delete <span className="font-bold text-stone-900">"{deletingTarget.name}"</span>?
+                Are you sure you want to delete <span className="font-bold text-stone-900">&quot;{deletingTarget.name}&quot;</span>?
               </p>
             </div>
 

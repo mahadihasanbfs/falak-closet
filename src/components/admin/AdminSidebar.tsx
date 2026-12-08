@@ -18,7 +18,12 @@ import {
   Star,
   LogOut,
   Wallet,
-  Video
+  Video,
+  Plus,
+  ExternalLink,
+  PanelLeftClose,
+  PanelLeftOpen,
+  type LucideIcon
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 
@@ -31,6 +36,10 @@ interface AdminSidebarProps {
   dbSource: string;
   onLogout: () => void;
   onCloseMobileDrawer?: () => void;
+  /** Desktop only: icon-only rail. */
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  onCreateOrder?: () => void;
 }
 
 /** Derive the active tab from the real URL segment (/admin/<tab>). */
@@ -43,175 +52,261 @@ export function activeTabFromPathname(pathname: string): AdminTabType {
   return (tabs.find((t) => t === segment) || 'overview') as AdminTabType;
 }
 
+interface NavItem {
+  id: AdminTabType;
+  href: string;
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+  badge?: React.ReactNode;
+}
+
+interface NavSection {
+  title: string;
+  items: NavItem[];
+}
+
 export function AdminSidebar({
   pendingOrdersCount,
   productsCount,
   promosCount,
   dbSource,
   onLogout,
-  onCloseMobileDrawer
+  onCloseMobileDrawer,
+  collapsed = false,
+  onToggleCollapse,
+  onCreateOrder
 }: AdminSidebarProps) {
   const pathname = usePathname();
   const activeTab = activeTabFromPathname(pathname);
-  const navItems = [
-    {
-      id: 'overview' as AdminTabType,
-      href: '/admin',
-      label: 'Overview Dashboard',
-      icon: LayoutDashboard,
-      badge: null
-    },
-    {
-      id: 'orders' as AdminTabType,
-      href: '/admin/orders',
-      label: 'Orders Pipeline',
-      icon: Truck,
-      badge: pendingOrdersCount > 0 ? (
-        <span className="px-2 py-0.5 bg-[#9B050B] text-white rounded-full text-[10px] font-mono font-bold animate-pulse">
-          {pendingOrdersCount}
-        </span>
-      ) : null
-    },
-    {
-      id: 'products' as AdminTabType,
-      href: '/admin/products',
-      label: 'Product Catalog',
-      icon: Package,
-      badge: (
-        <span className="text-[10px] font-mono text-stone-600 font-bold px-2 py-0.5 bg-stone-100 rounded-md border border-stone-200">
-          {productsCount}
-        </span>
-      )
-    },
-    {
-      id: 'landing' as AdminTabType,
-      href: '/admin/landing',
-      label: 'Landing Pages',
-      icon: Video,
-      badge: null
-    },
-    {
-      id: 'reviews' as AdminTabType,
-      href: '/admin/reviews',
-      label: 'Customer Reviews',
-      icon: Star,
-      badge: null
-    },
-    {
-      id: 'categories' as AdminTabType,
-      href: '/admin/categories',
-      label: 'Category Taxonomy',
-      icon: FolderTree,
-      badge: null
-    },
 
+  const pill = (value: number, tone: 'alert' | 'muted' | 'brand') => (
+    <span
+      className={`min-w-[22px] text-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold leading-none ${
+        tone === 'alert'
+          ? 'bg-[#9B050B] text-white'
+          : tone === 'brand'
+          ? 'bg-[#FDF2F3] text-[#9B050B] border border-[#F8D2D5]'
+          : 'bg-stone-100 text-stone-600 border border-stone-200'
+      }`}
+    >
+      {value > 99 ? '99+' : value}
+    </span>
+  );
+
+  const sections: NavSection[] = [
     {
-      id: 'promotions' as AdminTabType,
-      href: '/admin/promotions',
-      label: 'Promotions ',
-      icon: Tag,
-      badge: promosCount > 0 ? (
-        <span className="text-[10px] font-mono text-[#9B050B] font-bold px-2 py-0.5 bg-[#FDF2F3] rounded-md border border-[#F8D2D5]">
-          {promosCount}
-        </span>
-      ) : null
+      title: 'Overview',
+      items: [{ id: 'overview', href: '/admin', label: 'Dashboard', hint: 'Sales, orders and stock at a glance', icon: LayoutDashboard }]
     },
     {
-      id: 'banners' as AdminTabType,
-      href: '/admin/banners',
-      label: 'Live Promotion Banners',
-      icon: Megaphone,
-      badge: null
+      title: 'Sales',
+      items: [
+        {
+          id: 'orders',
+          href: '/admin/orders',
+          label: 'Orders',
+          hint: 'Track, confirm and ship customer orders',
+          icon: Truck,
+          badge: pendingOrdersCount > 0 ? pill(pendingOrdersCount, 'alert') : null
+        },
+        { id: 'customers', href: '/admin/customers', label: 'Customers', hint: 'Customer list and order history', icon: Users }
+      ]
     },
     {
-      id: 'hero' as AdminTabType,
-      href: '/admin/hero',
-      label: 'Hero Carousel Slides',
-      icon: Images,
-      badge: null
+      title: 'Products',
+      items: [
+        { id: 'products', href: '/admin/products', label: 'All Products', hint: 'Add and edit products and stock', icon: Package, badge: pill(productsCount, 'muted') },
+        { id: 'categories', href: '/admin/categories', label: 'Categories', hint: 'Organise products into groups', icon: FolderTree },
+        { id: 'reviews', href: '/admin/reviews', label: 'Reviews', hint: 'Approve and manage customer reviews', icon: Star }
+      ]
     },
     {
-      id: 'customers' as AdminTabType,
-      href: '/admin/customers',
-      label: 'Customers & CRM',
-      icon: Users,
-      badge: null
+      title: 'Marketing',
+      items: [
+        {
+          id: 'promotions',
+          href: '/admin/promotions',
+          label: 'Discount Codes',
+          hint: 'Create and manage promo codes',
+          icon: Tag,
+          badge: promosCount > 0 ? pill(promosCount, 'brand') : null
+        },
+        { id: 'banners', href: '/admin/banners', label: 'Promo Banners', hint: 'Banners shown on the storefront', icon: Megaphone },
+        { id: 'hero', href: '/admin/hero', label: 'Homepage Slider', hint: 'Hero slides on the home page', icon: Images },
+        { id: 'landing', href: '/admin/landing', label: 'Landing Pages', hint: 'Campaign and video pages', icon: Video }
+      ]
     },
     {
-      id: 'security' as AdminTabType,
-      href: '/admin/security',
-      label: 'IP Security & Bans',
-      icon: ShieldAlert,
-      badge: null
+      title: 'Business',
+      items: [
+        { id: 'finances', href: '/admin/finances', label: 'Finances', hint: 'Income, expenses and profit', icon: Wallet },
+        { id: 'analytics', href: '/admin/analytics', label: 'Reports', hint: 'Detailed sales reports', icon: BarChart3 }
+      ]
     },
     {
-      id: 'finances' as AdminTabType,
-      href: '/admin/finances',
-      label: 'Accounts & Finances',
-      icon: Wallet,
-      badge: null
-    },
-    {
-      id: 'analytics' as AdminTabType,
-      href: '/admin/analytics',
-      label: 'Analytics & Reports',
-      icon: BarChart3,
-      badge: null
-    },
-    {
-      id: 'settings' as AdminTabType,
-      href: '/admin/settings',
-      label: 'System & DB Config',
-      icon: Settings,
-      badge: null
+      title: 'Settings',
+      items: [
+        { id: 'security', href: '/admin/security', label: 'Security', hint: 'Blocked IPs and fraud protection', icon: ShieldAlert },
+        { id: 'settings', href: '/admin/settings', label: 'Store Settings', hint: 'Store, delivery and system options', icon: Settings }
+      ]
     }
   ];
 
-  return (
-    <aside className="w-full lg:w-64 bg-white border-r border-stone-200 p-6 flex flex-col justify-between flex-shrink-0 h-full text-stone-900 shadow-xs">
-      <div className="space-y-6">
-        {/* Brand Logo */}
-        <div className="space-y-3 pb-2 border-b border-stone-100">
-          <Logo variant="full" size="md" href="/admin" />
-        </div>
+  const rail = collapsed; // icon-only layout
 
-        {/* Navigation Menu */}
-        <nav className="space-y-1 text-xs font-bold">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                onClick={() => {
-                  if (onCloseMobileDrawer) onCloseMobileDrawer();
-                }}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition-all cursor-pointer ${isActive
-                    ? 'bg-stone-900 text-white shadow-md border border-stone-900'
-                    : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-                  }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-[#F2C76E]' : 'text-stone-400'}`} />
-                  <span>{item.label}</span>
-                </span>
-                {item.badge}
-              </Link>
-            );
-          })}
-        </nav>
+  return (
+    <aside
+      className={`w-full bg-white border-r border-stone-200 flex flex-col flex-shrink-0 h-full text-stone-900 transition-[width] duration-200 ${
+        rail ? 'lg:w-[76px]' : 'lg:w-64'
+      }`}
+    >
+      {/* Brand */}
+      <div className={`border-b border-stone-100 ${rail ? 'px-2 py-4 flex justify-center' : 'px-5 pt-5 pb-4'}`}>
+        {rail ? (
+          <Link
+            href="/admin"
+            title="Falak Closet — Dashboard"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-stone-900 text-[#F2C76E] font-serif text-lg font-bold"
+          >
+            F
+          </Link>
+        ) : (
+          <>
+            <Logo variant="full" size="md" href="/admin" />
+            <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.18em] text-stone-400">Store Admin</p>
+          </>
+        )}
       </div>
 
-      {/* Footer Info & Admin Logout */}
-      <div className="pt-6 border-t border-stone-200 space-y-3">
-        <button
-          onClick={onLogout}
-          className="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer border border-rose-200"
+      {/* Primary action */}
+      {onCreateOrder && (
+        <div className={rail ? 'px-3 pt-4' : 'px-4 pt-4'}>
+          <button
+            onClick={() => {
+              onCreateOrder();
+              onCloseMobileDrawer?.();
+            }}
+            title="Create a new order"
+            className={`w-full flex items-center justify-center gap-2 rounded-xl bg-[#9B050B] hover:bg-[#800409] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer ${
+              rail ? 'h-10' : 'px-3 py-2.5'
+            }`}
+          >
+            <Plus className="w-4 h-4" />
+            {!rail && <span>New Order</span>}
+          </button>
+        </div>
+      )}
+
+      {/* Navigation — scrolls on short screens */}
+      <nav
+        aria-label="Admin navigation"
+        className={`flex-1 overflow-y-auto py-4 space-y-4 [scrollbar-width:thin] ${rail ? 'px-3' : 'px-3'}`}
+      >
+        {sections.map((section) => (
+          <div key={section.title} className="space-y-0.5">
+            {rail ? (
+              <div className="mx-2 mb-1.5 border-t border-stone-100 first:border-0" />
+            ) : (
+              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-stone-400">{section.title}</p>
+            )}
+            {section.items.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  title={rail ? `${item.label} — ${item.hint}` : item.hint}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => onCloseMobileDrawer?.()}
+                  className={`group relative flex items-center rounded-xl text-[13px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A80C14]/40 ${
+                    rail ? 'justify-center h-11' : 'justify-between gap-2 pl-2 pr-3 py-2'
+                  } ${
+                    isActive
+                      ? 'bg-stone-900 text-white shadow-sm'
+                      : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                  }`}
+                >
+                  {isActive && !rail && (
+                    <span className="absolute -left-3 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-[#F2C76E]" />
+                  )}
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                        isActive
+                          ? 'bg-white/10 text-[#F2C76E]'
+                          : 'bg-stone-100 text-stone-500 group-hover:bg-white group-hover:text-stone-900'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      {rail && item.badge && (
+                        <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#9B050B] ring-2 ring-white" />
+                      )}
+                    </span>
+                    {!rail && <span className="truncate">{item.label}</span>}
+                  </span>
+                  {!rail && item.badge}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      {/* Footer */}
+      <div className="p-3 border-t border-stone-100 space-y-2">
+        <a
+          href="/"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open your store in a new tab"
+          className={`flex items-center justify-center gap-2 rounded-xl border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 transition-colors ${
+            rail ? 'h-10' : 'px-3 py-2.5'
+          }`}
         >
-          <LogOut className="w-4 h-4 text-rose-600" />
-          <span>Exit Admin Portal</span>
-        </button>
+          <ExternalLink className="w-4 h-4" />
+          {!rail && <span>View Store</span>}
+        </a>
+
+        {!rail && (
+          <div
+            className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-stone-50 border border-stone-200/70"
+            title={dbSource ? `Connected: ${dbSource}` : undefined}
+          >
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold text-stone-800 leading-none">Store is online</p>
+              <p className="mt-1 text-[10px] text-stone-500 leading-none">Falak Closet admin</p>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onLogout}
+            title="Sign out of admin"
+            className={`flex-1 flex items-center justify-center gap-2 rounded-xl text-xs font-bold text-stone-600 hover:text-rose-700 hover:bg-rose-50 border border-stone-200 hover:border-rose-200 transition-all cursor-pointer ${
+              rail ? 'h-10' : 'px-3 py-2.5'
+            }`}
+          >
+            <LogOut className="w-4 h-4" />
+            {!rail && <span>Sign out</span>}
+          </button>
+          {onToggleCollapse && (
+            <button
+              onClick={onToggleCollapse}
+              aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden lg:flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-200 text-stone-500 hover:text-stone-900 hover:bg-stone-50 transition-colors cursor-pointer"
+            >
+              {rail ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   );

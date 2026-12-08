@@ -140,7 +140,7 @@ function toShippingAddress(value: unknown) {
 }
 
 /** Fallback for a writer that did not supply one. Both current writers do. */
-function generateOrderNumber(): string {
+export function generateOrderNumber(): string {
   return `FLK-${Math.floor(10000 + Math.random() * 90000)}`;
 }
 

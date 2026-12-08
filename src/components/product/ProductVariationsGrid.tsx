@@ -254,7 +254,7 @@ export function ProductVariationsGrid({
       {/* Grid of variation cards */}
       {filteredVariations.length === 0 ? (
         <div className="bg-stone-50 rounded-2xl p-10 text-center border border-dashed border-stone-200">
-          <p className="text-stone-500 text-sm">No options match "{searchQuery}"</p>
+          <p className="text-stone-500 text-sm">No options match &quot;{searchQuery}&quot;</p>
           <button
             onClick={() => setSearchQuery('')}
             className="mt-3 text-xs font-semibold text-pink-600 hover:underline"

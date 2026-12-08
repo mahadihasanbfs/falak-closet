@@ -319,7 +319,7 @@ export function ReviewsTab() {
               <p className="text-xs text-stone-500 mt-1">
                 “{deleting.review.comment.slice(0, 90)}
                 {deleting.review.comment.length > 90 ? '…' : ''}” — by {deleting.review.author}. The
-                product's rating is recalculated afterwards.
+                product&apos;s rating is recalculated afterwards.
               </p>
             </div>
             <div className="flex items-center justify-end gap-2">

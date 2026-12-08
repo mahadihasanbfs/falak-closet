@@ -294,6 +294,28 @@ export default function CheckoutClient() {
 
   const buyNowQty = buyNowQtyOverride ?? initialBuyNowQty;
 
+  // Several colors/sizes at once: ?lines=Color~Size~Qty,Color~Size~Qty
+  const linesParam = searchParams.get('lines');
+  const parsedBuyNowLines = useMemo(() => {
+    if (!linesParam) return null;
+    const out = linesParam
+      .split(',')
+      .map((chunk) => {
+        const [color = '', size = '', qty = '1'] = chunk.split('~').map((x) => {
+          try {
+            return decodeURIComponent(x);
+          } catch {
+            return x;
+          }
+        });
+        return { color, size, qty: Math.max(1, parseInt(qty, 10) || 1) };
+      })
+      .filter((l) => l.color || l.size);
+    return out.length > 0 ? out : null;
+  }, [linesParam]);
+  const [lineQtyOverride, setLineQtyOverride] = useState<Record<string, number>>({});
+  const lineKey = (color: string, size: string) => `${color}~${size}`;
+
   const buyNowProduct = useMemo(() => {
     if (!buyNowProductId) return null;
     return products.find((p) => p.id === buyNowProductId) ??
@@ -303,13 +325,21 @@ export default function CheckoutClient() {
 
   const buyNowItems = useMemo(() => {
     if (!buyNowProduct) return null;
+    if (parsedBuyNowLines) {
+      return parsedBuyNowLines.map((l) => ({
+        product: buyNowProduct,
+        selectedColor: l.color,
+        selectedSize: l.size,
+        quantity: lineQtyOverride[lineKey(l.color, l.size)] ?? l.qty,
+      }));
+    }
     return [{
       product: buyNowProduct,
       selectedColor: buyNowColor || buyNowProduct.colors?.[0]?.name || '',
       selectedSize: buyNowSize || buyNowProduct.sizes?.[0] || 'Free Size',
       quantity: buyNowQty,
     }];
-  }, [buyNowProduct, buyNowColor, buyNowSize, buyNowQty]);
+  }, [buyNowProduct, buyNowColor, buyNowSize, buyNowQty, parsedBuyNowLines, lineQtyOverride]);
 
   // Handler to adjust item quantity directly from Checkout Page order summary
   const handleUpdateQty = (
@@ -319,7 +349,21 @@ export default function CheckoutClient() {
     const newQty = item.quantity + delta;
     if (newQty < 1) return;
 
-    if (buyNowProductId) {
+    if (buyNowProductId && parsedBuyNowLines) {
+      // Multi-line quick order: change only this color/size line, keep the URL in sync.
+      const nextOverride = { ...lineQtyOverride, [lineKey(item.selectedColor, item.selectedSize)]: newQty };
+      setLineQtyOverride(nextOverride);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        url.searchParams.set(
+          'lines',
+          parsedBuyNowLines
+            .map((l) => [l.color, l.size, nextOverride[lineKey(l.color, l.size)] ?? l.qty].map((x) => encodeURIComponent(String(x))).join('~'))
+            .join(',')
+        );
+        window.history.replaceState({}, '', url.toString());
+      }
+    } else if (buyNowProductId) {
       setBuyNowQtyOverride(newQty);
       if (typeof window !== 'undefined') {
         const url = new URL(window.location.href);

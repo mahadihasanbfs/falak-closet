@@ -31,7 +31,6 @@ import {
   Info
 } from 'lucide-react';
 import { Product, ProductColor } from '@/data/products';
-import { formatCurrency } from '@/lib/utils';
 import { useCart } from '@/context/CartContext';
 import { useAnalytics } from '@/context/AnalyticsContext';
 import { useToast } from '@/components/ui/Toast';
@@ -41,6 +40,8 @@ import { ProductVariationsGrid, type VariationDisplayItem } from '@/components/p
 import { ProductSummarySidebar } from '@/components/product/ProductSummarySidebar';
 import { ProductGallery } from '@/components/product/ProductGallery';
 import { MobileProductBottomBar } from '@/components/product/MobileProductBottomBar';
+import { PurchasePanel } from '@/components/product/PurchasePanel';
+import { useProductSelection } from '@/components/product/useProductSelection';
 import { AuthModal } from '@/components/ui/AuthModal';
 
 function fastScrollTo(targetY: number, durationMs = 260) {
@@ -145,24 +146,6 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     return colorsList[0]?.name || 'Standard';
   });
 
-  const sizesList = useMemo(() => {
-    if (product?.variations && product.variations.length > 0) {
-      const varSizes = product.variations
-        .filter((v) => !v.isHidden && v.colorName.toLowerCase() === selectedColor.toLowerCase())
-        .map((v) => v.size)
-        .filter(Boolean);
-      return Array.from(new Set(varSizes));
-    }
-    return product?.sizes && product.sizes.length > 0 ? product.sizes : ['Free Size'];
-  }, [product?.variations, product?.sizes, selectedColor]);
-
-  const [selectedSize, setSelectedSize] = useState(() => {
-    if (sizeQueryParam && sizesList.includes(sizeQueryParam)) {
-      return sizeQueryParam;
-    }
-    return sizesList[0] || 'Free Size';
-  });
-
   // Keep selectedColor in sync if colorsList changes (e.g. after product update or query change)
   useEffect(() => {
     if (colorsList && colorsList.length > 0) {
@@ -173,17 +156,15 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     }
   }, [colorsList, selectedColor]);
 
-  // Keep selectedSize in sync whenever sizesList changes for the selected color
-  useEffect(() => {
-    if (sizesList && sizesList.length > 0) {
-      if (!sizesList.includes(selectedSize)) {
-        setSelectedSize(sizesList[0]);
-      }
-    }
-  }, [sizesList, selectedSize]);
-
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [quantity, setQuantity] = useState(1);
+
+  // Multi-variant selection: any mix of colors and sizes, each with its own quantity.
+  const selection = useProductSelection({
+    product,
+    colorsList,
+    initialColor: colorQueryParam,
+    initialSize: sizeQueryParam
+  });
 
   // Preload all gallery and variation images in background for instant 0ms switching
   useEffect(() => {
@@ -206,41 +187,6 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
     const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
     setZoomPos({ x, y });
-  };
-
-  // Active Variation Price & Stock Lookup
-  const activeVariation = product?.variations?.find(
-    (v) => !v.isHidden && v.colorName.toLowerCase() === selectedColor.toLowerCase() && v.size === selectedSize
-  ) || product?.variations?.find(
-    (v) => v.colorName.toLowerCase() === selectedColor.toLowerCase() && v.size === selectedSize
-  );
-
-  const currentPrice = activeVariation?.price ?? activeVariation?.priceOverride ?? product?.price ?? 0;
-  const currentStock = activeVariation?.stock ?? product?.stock ?? 10;
-  const isOutOfStock = currentStock <= 0;
-
-  // Check active combo tier discount for current quantity
-  const activeDetailComboDiscount = useMemo(() => {
-    if (!product?.tierDiscounts || !Array.isArray(product.tierDiscounts)) return null;
-    const sorted = [...product.tierDiscounts]
-      .filter((t) => t.minQuantity > 0 && t.discountAmount > 0)
-      .sort((a, b) => b.minQuantity - a.minQuantity);
-    const matched = sorted.find((t) => quantity >= t.minQuantity);
-    return matched || null;
-  }, [product?.tierDiscounts, quantity]);
-
-  // Per-size stock for the selected color (only when a variation matrix exists)
-  const stockForSize = (colorName: string, size: string): number | undefined =>
-    product?.variations?.find(
-      (v) => !v.isHidden && v.colorName.toLowerCase() === colorName.toLowerCase() && v.size === size
-    )?.stock;
-
-  // Per-size price for the selected color
-  const priceForSize = (colorName: string, size: string): number => {
-    const v = product?.variations?.find(
-      (varObj) => !varObj.isHidden && varObj.colorName.toLowerCase() === colorName.toLowerCase() && varObj.size === size
-    );
-    return v?.price ?? v?.priceOverride ?? product?.price ?? 0;
   };
 
   const ratingValue = product?.rating || 0;
@@ -289,107 +235,28 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
       setSelectedImageIndex(matchedImgIdx);
     }
 
-    // Compute available sizes for the new color synchronously
-    const newColorSizes = product?.variations && product.variations.length > 0
-      ? Array.from(new Set(product.variations.filter((v) => !v.isHidden && v.colorName.toLowerCase() === colorName.toLowerCase()).map((v) => v.size).filter(Boolean)))
-      : (product?.sizes && product.sizes.length > 0 ? product.sizes : ['Free Size']);
-
-    let nextSize = selectedSize;
-    if (newColorSizes.length > 0 && !newColorSizes.includes(selectedSize)) {
-      nextSize = newColorSizes[0];
-      setSelectedSize(nextSize);
-    } else if (product?.variations?.length) {
-      const selStock = stockForSize(colorName, selectedSize);
-      if (selStock !== undefined && selStock <= 0) {
-        const fallback = newColorSizes.find((s) => {
-          const st = stockForSize(colorName, s);
-          return st === undefined || st > 0;
-        });
-        if (fallback) {
-          nextSize = fallback;
-          setSelectedSize(fallback);
-        }
-      }
-    }
-
     // Update URL parameter dynamically without full page reload
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('color', colorName);
-      if (nextSize) url.searchParams.set('size', nextSize);
-      window.history.replaceState({}, '', url.toString());
-    }
-  };
-
-  const handleSelectSize = (sz: string) => {
-    setSelectedSize(sz);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('color', selectedColor);
-      url.searchParams.set('size', sz);
+      url.searchParams.delete('size');
       window.history.replaceState({}, '', url.toString());
     }
   };
 
   // 1b. When user selects an option from Available Options grid -> select color, size, image and scroll up
   const handleSelectVariation = (item: VariationDisplayItem) => {
-    // A. Select color
-    setSelectedColor(item.colorName);
+    // Focus the color (updates gallery + URL) and make sure this option is in the order.
+    handleSelectColor(item.colorName);
+    const size = item.size || selection.sizesFor(item.colorName)[0];
+    if (size && selection.qtyOf(item.colorName, size) === 0) selection.setQty(item.colorName, size, 1);
 
-    // B. Select size
-    let nextSize = item.size || selectedSize;
-    if (item.size) {
-      setSelectedSize(item.size);
-    } else {
-      const newColorSizes = product?.variations && product.variations.length > 0
-        ? Array.from(new Set(product.variations.filter((v) => !v.isHidden && v.colorName.toLowerCase() === item.colorName.toLowerCase()).map((v) => v.size).filter(Boolean)))
-        : (product?.sizes && product.sizes.length > 0 ? product.sizes : ['Free Size']);
-      if (newColorSizes.length > 0 && !newColorSizes.includes(selectedSize)) {
-        nextSize = newColorSizes[0];
-        setSelectedSize(nextSize);
-      }
-    }
-
-    // C. Select matching product image
-    let matchedImgIdx = -1;
-    if (item.imageUrl) {
-      matchedImgIdx = imagesList.findIndex((img) => img === item.imageUrl);
-    }
-
-    if (matchedImgIdx === -1) {
-      const colorObj = colorsList.find((c) => c.name.toLowerCase() === item.colorName.toLowerCase());
-      if (colorObj) {
-        if (typeof colorObj.imageIndex === 'number' && imagesList[colorObj.imageIndex]) {
-          matchedImgIdx = colorObj.imageIndex;
-        } else if ((colorObj as { images?: string[] }).images && ((colorObj as { images?: string[] }).images?.length ?? 0) > 0) {
-          const firstColorImg = (colorObj as { images?: string[] }).images?.[0];
-          matchedImgIdx = imagesList.findIndex((img) => img === firstColorImg);
-        }
-      }
-    }
-
-    if (matchedImgIdx === -1) {
-      const colorIdx = colorsList.findIndex((c) => c.name.toLowerCase() === item.colorName.toLowerCase());
-      if (colorIdx !== -1 && imagesList[colorIdx]) {
-        matchedImgIdx = colorIdx;
-      }
-    }
-
-    if (matchedImgIdx !== -1) {
-      setSelectedImageIndex(matchedImgIdx);
-    }
-
-    // D. Update URL search params dynamically
+    // Fast snappy scroll to the purchase panel
     if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('color', item.colorName);
-      if (nextSize) url.searchParams.set('size', nextSize);
-      window.history.replaceState({}, '', url.toString());
-    }
-
-    // E. Fast snappy scroll up to top section
-    if (typeof window !== 'undefined') {
-      const targetY = productTopRef.current
+      const panel = document.getElementById('purchase-panel');
+      const targetY = panel
+        ? Math.max(0, panel.getBoundingClientRect().top + window.pageYOffset - 80)
+        : productTopRef.current
         ? Math.max(0, productTopRef.current.getBoundingClientRect().top + window.pageYOffset - 80)
         : 0;
       fastScrollTo(targetY, 260);
@@ -550,42 +417,46 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
   }, [product, trackEvent]);
 
   const handleAddToCart = () => {
-    if (!product || isOutOfStock) return;
-    addToCart(product, selectedColor, selectedSize, quantity);
+    if (!product || selection.totalQty === 0) return;
+    selection.lines.forEach((l) => addToCart(product, l.color, l.size, l.qty));
     trackEvent('add_to_cart', {
       productId: product.id,
       productName: product.name,
-      price: currentPrice,
-      color: selectedColor,
-      size: selectedSize,
-      quantity
+      price: selection.total,
+      quantity: selection.totalQty,
+      variants: selection.lines.map((l) => `${l.color}/${l.size}×${l.qty}`).join(', ')
     });
 
+    const first = selection.lines[0];
     showToast({
       type: 'cart',
-      title: 'Added to Cart',
-      subtitle: `${product.name} (Code: ${product.code})`,
-      image: imagesList[selectedImageIndex] || imagesList[0],
-      price: currentPrice * quantity,
+      title: selection.lines.length > 1 ? `${selection.totalQty} items added to Cart` : 'Added to Cart',
+      subtitle:
+        selection.lines.length > 1
+          ? `${product.name} — ${selection.lines.map((l) => `${l.color} ${l.size} ×${l.qty}`).join(', ')}`
+          : `${product.name} (Code: ${product.code})`,
+      image: first?.image || imagesList[selectedImageIndex] || imagesList[0],
+      price: selection.total,
       actionLink: '/cart',
       actionText: 'Checkout'
     });
+    selection.clear();
   };
 
+  // Buy now → the separate checkout page (one place to track every order).
   const handleBuyNow = () => {
-    if (!product || isOutOfStock) return;
-    trackEvent('begin_checkout', {
-      source: 'buy_now_button',
-      productId: product.id,
-      price: currentPrice * quantity
-    });
-    // Navigate with buyNow params — checkout uses ONLY this item, cart untouched.
-    const params = new URLSearchParams({
-      buyNow: product.id,
-      color: selectedColor,
-      size: selectedSize,
-      qty: String(quantity),
-    });
+    if (!product || selection.totalQty === 0) return;
+    trackEvent('begin_checkout', { source: 'buy_now_button', productId: product.id, price: selection.total });
+    // Navigate with buyNow params — checkout uses ONLY these items, cart untouched.
+    const params = new URLSearchParams({ buyNow: product.id });
+    if (selection.lines.length === 1) {
+      const l = selection.lines[0];
+      params.set('color', l.color);
+      params.set('size', l.size);
+      params.set('qty', String(l.qty));
+    } else {
+      params.set('lines', selection.lines.map((l) => [l.color, l.size, l.qty].map((x) => encodeURIComponent(String(x))).join('~')).join(','));
+    }
     router.push(`/checkout?${params.toString()}`);
   };
 
@@ -621,8 +492,6 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     { name: product?.category || 'Category', url: `/shop?category=${encodeURIComponent(product?.category || '')}` },
     { name: product?.name || 'Product', url: `/product/${product?.slug || ''}` }
   ]);
-
-  const isOneSize = sizesList.length === 1 && /free/i.test(String(sizesList[0]));
 
   const TABS: { id: typeof activeTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'specs', label: 'Specifications', icon: Sparkles },
@@ -680,241 +549,30 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
         </div>
       </div>
 
-      {/* ── Full Width Horizontal Bar: Color, Size, QTY & Action Panel ── */}
-      <div className="w-full bg-white border border-[#F8D2D5] rounded-3xl p-5 sm:p-7 md:p-8 shadow-sm my-6 sm:my-8 space-y-6 sm:space-y-7">
-        {/* Top: Color Selector (Full Width with flex-wrap so extra colors start on new lines) */}
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs sm:text-sm font-bold tracking-widest text-stone-500 uppercase">Color</span>
-              <span className="text-xs font-semibold text-stone-400 font-mono">({colorsList.length} Options)</span>
-            </div>
-            <div className="flex items-center gap-2 bg-[#FDF2F3] border border-[#F8D2D5] px-3.5 py-1 rounded-full shadow-2xs">
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/10"
-                style={{ backgroundColor: selectedColorHex }}
-              />
-              <span className="text-xs sm:text-sm font-bold text-[#A80C14]">{selectedColor}</span>
-            </div>
-          </div>
-
-          {/* Color circular swatches - wrapping smoothly onto new lines with stable layout */}
-          <div className="flex flex-wrap gap-2.5 sm:gap-3 items-center pt-1">
-            {colorsList.map((col) => {
-              const isSelected = col.name.toLowerCase() === selectedColor.toLowerCase();
-              const hex = col.hex || '#E5E7EB';
-              return (
-                <button
-                  key={col.name}
-                  onClick={() => handleSelectColor(col.name)}
-                  title={col.name}
-                  type="button"
-                  className={`group relative shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full transition-all duration-200 ease-out cursor-pointer focus:outline-none flex items-center justify-center ${
-                    isSelected
-                      ? 'border-2 border-white ring-2 ring-[#A80C14] ring-offset-2 shadow-sm'
-                      : 'border-2 border-stone-200/90 hover:border-stone-400 hover:scale-105 shadow-2xs'
-                  }`}
-                  style={{ backgroundColor: hex }}
-                  aria-label={col.name}
-                  aria-pressed={isSelected}
-                >
-                  {/* Tooltip on hover */}
-                  <span className="pointer-events-none absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-stone-900 px-2 py-0.5 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 z-20">
-                    {col.name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Divider */}
-        <div className="border-t border-[#F8D2D5]/70" />
-
-        {/* Bottom Row: Split into 2 Boxes (Left: Size & QTY, Right: Purchase Actions) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
-          {/* ── Box 1 (Left): Size & QTY ── */}
-          <div className="bg-stone-50/80 border border-stone-200/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
-            {/* Size selection */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold tracking-widest text-stone-500 uppercase">Size</span>
-                <span className="text-xs font-semibold text-stone-600 bg-white border border-stone-200 px-2.5 py-0.5 rounded-md">
-                  {selectedSize}
-                </span>
-              </div>
-
-              {!(sizesList.length === 1 && /free/i.test(String(sizesList[0]))) ? (
-                <div className="flex flex-wrap gap-2">
-                  {sizesList.map((sz) => {
-                    const isSelected = sz === selectedSize;
-                    const sizeStock = stockForSize(selectedColor, sz);
-                    const isSizeOut = sizeStock !== undefined && sizeStock <= 0;
-                    return (
-                      <button
-                        key={sz}
-                        onClick={() => !isSizeOut && handleSelectSize(sz)}
-                        disabled={isSizeOut}
-                        type="button"
-                        className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all cursor-pointer ${
-                          isSizeOut
-                            ? 'border-stone-200 text-stone-300 bg-stone-100 line-through cursor-not-allowed'
-                            : isSelected
-                            ? 'border-[#A80C14] bg-[#A80C14] text-white shadow-md'
-                            : 'border-stone-200 text-stone-700 bg-white hover:border-[#A80C14] hover:text-[#A80C14]'
-                        }`}
-                      >
-                        {sz}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <span className="px-3.5 py-1.5 bg-white border border-stone-200 text-stone-700 rounded-xl text-xs sm:text-sm font-bold">
-                    {sizesList[0] || 'Free Size'}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* QTY & Stock */}
-            <div className="space-y-2 pt-3 border-t border-stone-200/60">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold tracking-widest text-stone-500 uppercase">Quantity</span>
-                {!isOutOfStock ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    In Stock ({currentStock ?? 'Available'})
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                    Out of Stock
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="flex items-center border-2 border-stone-200 bg-white rounded-xl overflow-hidden shadow-2xs">
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    disabled={quantity <= 1}
-                    className="w-10 h-10 flex items-center justify-center text-stone-600 hover:bg-stone-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                    aria-label="Decrease quantity"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
-                  <span className="w-10 text-center text-sm font-bold text-stone-900 font-mono">{quantity}</span>
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => Math.min(currentStock || 99, q + 1))}
-                    disabled={quantity >= (currentStock || 99)}
-                    className="w-10 h-10 flex items-center justify-center text-stone-600 hover:bg-stone-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                    aria-label="Increase quantity"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
-                </div>
-                <span className="text-xs text-stone-500">
-                  Subtotal:{' '}
-                  {activeDetailComboDiscount ? (
-                    <>
-                      <span className="line-through text-stone-400 font-mono mr-1">
-                        {formatCurrency((currentPrice || product.price || 0) * quantity)}
-                      </span>
-                      <strong className="text-[#A80C14] font-mono">
-                        {formatCurrency(Math.max(0, (currentPrice || product.price || 0) * quantity - activeDetailComboDiscount.discountAmount))}
-                      </strong>
-                      <span className="text-emerald-700 font-bold text-[11px] ml-1.5 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                        (৳{activeDetailComboDiscount.discountAmount} কম্বো ছাড়!)
-                      </span>
-                    </>
-                  ) : (
-                    <strong className="text-stone-900 font-mono">
-                      {formatCurrency((currentPrice || product.price || 0) * quantity)}
-                    </strong>
-                  )}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* ── Box 2 (Right): Purchase Actions (Add to Cart & Buy Now) ── */}
-          <div className="bg-stone-50/80 border border-stone-200/80 rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold tracking-widest text-stone-500 uppercase">Purchase Actions</span>
-                <span className="text-xs text-stone-400">Instant Checkout / Add to Bag</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Add to Cart */}
-                <button
-                  id="desktop-add-to-cart"
-                  type="button"
-                  onClick={handleAddToCart}
-                  disabled={isOutOfStock}
-                  className="w-full flex items-center justify-center gap-2 px-5 py-3.5 sm:py-4 rounded-xl border-2 border-[#A80C14] bg-white text-[#A80C14] font-bold text-sm hover:bg-[#A80C14] hover:text-white active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  Add to Cart
-                </button>
-
-                {/* Buy Now */}
-                <button
-                  id="desktop-buy-now"
-                  type="button"
-                  onClick={handleBuyNow}
-                  disabled={isOutOfStock}
-                  className="w-full flex items-center justify-center gap-2 px-5 py-3.5 sm:py-4 rounded-xl bg-[#A80C14] hover:bg-[#8C0A10] text-white font-bold text-sm active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-md hover:shadow-lg"
-                >
-                  <Zap className="w-4 h-4" />
-                  Buy Now
-                </button>
-              </div>
-            </div>
-
-            {/* Wishlist + Share Row */}
-            <div className="flex items-center justify-between pt-2 border-t border-stone-200/60">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!isAuthenticated) {
-                    setShowAuthModal(true);
-                    return;
-                  }
-                  if (product) {
-                    toggleWishlist(product);
-                  }
-                }}
-                className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  isWishlisted ? 'text-[#A80C14]' : 'text-stone-500 hover:text-[#A80C14]'
-                }`}
-              >
-                <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#A80C14]' : ''}`} />
-                {isWishlisted ? 'Saved in Wishlist' : 'Add to Wishlist'}
-              </button>
-              <button
-                type="button"
-                onClick={handleShare}
-                className="flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-stone-800 transition-colors cursor-pointer"
-              >
-                <Share2 className="w-4 h-4" />
-                Share Product
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
+      {/* ── Purchase panel: multi color / size / quantity ── */}
+      <PurchasePanel
+        colors={colorsList}
+        focusColor={selectedColor}
+        onFocusColor={handleSelectColor}
+        selection={selection}
+        onAddToCart={handleAddToCart}
+        onBuyNow={handleBuyNow}
+        isWishlisted={isWishlisted}
+        onToggleWishlist={() => {
+          if (!isAuthenticated) {
+            setShowAuthModal(true);
+            return;
+          }
+          if (product) toggleWishlist(product);
+        }}
+        onShare={handleShare}
+      />
 
       {/* Product Variations Options Grid */}
       <ProductVariationsGrid
         product={product}
         selectedColor={selectedColor}
-        selectedSize={selectedSize}
+        selectedSize={selection.lines.find((l) => l.color.toLowerCase() === selectedColor.toLowerCase())?.size ?? ''}
         onSelectVariation={handleSelectVariation}
       />
 
@@ -1400,20 +1058,12 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
       <MobileProductBottomBar
         product={product}
         colorsList={colorsList}
-        selectedColor={selectedColor}
-        onSelectColor={handleSelectColor}
-        sizesList={sizesList}
-        selectedSize={selectedSize}
-        onSelectSize={handleSelectSize}
-        quantity={quantity}
-        onQuantityChange={setQuantity}
-        currentPrice={currentPrice}
-        currentStock={currentStock}
-        isOutOfStock={isOutOfStock}
+        focusColor={selectedColor}
+        onFocusColor={handleSelectColor}
+        selection={selection}
         activeImage={imagesList[selectedImageIndex] || imagesList[0]}
         onAddToCart={handleAddToCart}
         onBuyNow={handleBuyNow}
-        stockForSize={stockForSize}
       />
 
       <AuthModal

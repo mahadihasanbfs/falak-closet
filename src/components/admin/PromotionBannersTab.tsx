@@ -22,6 +22,8 @@ import { formatCurrency } from '@/lib/utils';
 import { PromotionBanner } from '@/lib/promotionBanners';
 import { ImageUploader } from '@/components/ui/ImageUploader';
 import { useToast } from '@/components/ui/Toast';
+import { SmartImage } from '@/components/ui/SmartImage';
+import { toAbsoluteUrl } from '@/lib/cloudinary';
 
 function toDatetimeLocal(isoString: string | null): string {
   if (!isoString) return '';
@@ -163,7 +165,7 @@ export function PromotionBannersTab() {
         subtitle: banner.subtitle,
         discountBadge: banner.discountBadge,
         code: banner.code || '',
-        bannerImage: banner.bannerImage,
+        bannerImage: toAbsoluteUrl(banner.bannerImage),
         categoryFilter: banner.categoryFilter || '',
         minSpend: banner.minSpend !== null ? String(banner.minSpend) : '',
         isFlashSale: banner.isFlashSale,
@@ -426,10 +428,12 @@ export function PromotionBannersTab() {
               <div className="space-y-3">
                 {banner.bannerImage ? (
                   <div className="relative w-full h-36 rounded-2xl overflow-hidden bg-stone-100 border border-stone-200/60">
-                    <img
+                    <SmartImage
                       src={banner.bannerImage}
                       alt={banner.title}
-                      className="object-cover w-full h-full"
+                      fill
+                      sizes="(max-width: 768px) 100vw, 400px"
+                      className="object-cover"
                     />
                   </div>
                 ) : (
@@ -523,7 +527,7 @@ export function PromotionBannersTab() {
             <div className="col-span-full py-16 text-center text-stone-500 bg-white rounded-3xl border border-stone-200 p-6 space-y-2">
               <Megaphone className="w-8 h-8 mx-auto text-stone-300" />
               <p className="font-bold text-stone-700">No promotion banners found.</p>
-              <p className="text-xs text-stone-400">Click "Add New Banner" or adjust your search filter.</p>
+              <p className="text-xs text-stone-400">Click &quot;Add New Banner&quot; or adjust your search filter.</p>
             </div>
           )}
         </div>

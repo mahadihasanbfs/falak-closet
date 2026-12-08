@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import sharp from 'sharp';
 import { prisma } from '@/lib/prisma';
 
 /**
@@ -13,13 +14,56 @@ export const dynamic = 'force-dynamic';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB per image (MongoDB max BSON doc is 16 MB)
 const MAX_VIDEO_BYTES = 15 * 1024 * 1024; // 15 MB per video
+const MAX_DIMENSION = 2000; // longest edge after resize
+const WEBP_QUALITY = 82;
 const FOLDER_RE = /^[a-z0-9/_-]{1,60}$/;
+
+/** Public origin for absolute image URLs (env first, then proxy headers, then request). */
+function publicOrigin(req: Request): string {
+  const env = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '');
+  if (env) return env;
+  const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
+  if (host) {
+    const proto = req.headers.get('x-forwarded-proto') || (host.startsWith('localhost') ? 'http' : 'https');
+    return `${proto.split(',')[0]}://${host.split(',')[0]}`;
+  }
+  return new URL(req.url).origin;
+}
 
 /** Normalize the logical storage folder without allowing arbitrary input. */
 function safeFolder(raw: unknown): string {
   const hint = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
   if (!hint || !FOLDER_RE.test(hint)) return 'uploads';
   return hint;
+}
+
+/**
+ * Auto-rotate (EXIF), downscale to MAX_DIMENSION, strip metadata and re-encode
+ * to WebP. GIF/SVG pass through untouched (animation / vector). Falls back to
+ * the original bytes if sharp cannot decode the file.
+ */
+async function optimizeImage(
+  input: Buffer,
+  mime: string
+): Promise<{ data: Buffer; contentType: string; width: number | null; height: number | null; ext: string }> {
+  if (mime === 'image/gif' || mime === 'image/svg+xml') {
+    return { data: input, contentType: mime, width: null, height: null, ext: mime.split('/')[1].replace('+xml', '') };
+  }
+  try {
+    const { data, info } = await sharp(input, { failOn: 'none' })
+      .rotate()
+      .resize({ width: MAX_DIMENSION, height: MAX_DIMENSION, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: WEBP_QUALITY, effort: 4 })
+      .toBuffer({ resolveWithObject: true });
+    // Keep the original if re-encoding somehow made it larger.
+    if (data.length >= input.length && mime === 'image/webp') {
+      return { data: input, contentType: mime, width: info.width, height: info.height, ext: 'webp' };
+    }
+    return { data, contentType: 'image/webp', width: info.width, height: info.height, ext: 'webp' };
+  } catch (err) {
+    console.warn('[upload] sharp optimize failed, storing original:', err);
+    return { data: input, contentType: mime, width: null, height: null, ext: mime.split('/')[1] || 'jpeg' };
+  }
 }
 
 interface UploadResult {
@@ -45,6 +89,7 @@ export async function POST(req: Request) {
   }
 
   const folder = safeFolder(form.get('folder'));
+  const origin = publicOrigin(req);
 
   const files = [...form.getAll('file'), ...form.getAll('files')].filter(
     (f): f is File => f instanceof File
@@ -82,26 +127,31 @@ export async function POST(req: Request) {
     }
 
     try {
-      const buffer = Buffer.from(await file.arrayBuffer());
+      const original = Buffer.from(await file.arrayBuffer());
+      const opt = isImage
+        ? await optimizeImage(original, file.type)
+        : { data: original, contentType: file.type, width: null, height: null, ext: file.type.split('/')[1] || 'mp4' };
+      const buffer = Buffer.from(opt.data);
+      const baseName = (file.name || 'image').replace(/\.[^.]+$/, '');
       const record = await prisma.uploadedFile.create({
         data: {
-          filename: file.name || 'image.jpg',
-          contentType: file.type || 'image/jpeg',
+          filename: `${baseName}.${opt.ext}`,
+          contentType: opt.contentType,
           data: buffer,
           size: buffer.length,
           folder,
         },
       });
 
-      const url = `/api/images/${record.id}`;
-      const format = file.type.split('/')[1] || (isVideo ? 'mp4' : 'jpeg');
+      const url = `${origin}/api/images/${record.id}`;
+      const format = opt.ext;
 
       results.push({
         url,
         secureUrl: url,
         publicId: record.id,
-        width: null,
-        height: null,
+        width: opt.width,
+        height: opt.height,
         format,
         bytes: buffer.length,
       });

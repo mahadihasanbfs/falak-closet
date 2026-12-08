@@ -26,7 +26,7 @@ export function ImageUploader({
   accept = 'image/*',
   onUploaded,
   label = 'Upload Image',
-  maxSizeMb = 5,
+  maxSizeMb = 25,
   onError,
   className = '',
 }: ImageUploaderProps) {

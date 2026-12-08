@@ -13,6 +13,44 @@ export interface UploadedImage {
   height?: number;
 }
 
+const CLIENT_MAX_DIM = 2000;
+const CLIENT_SKIP_BYTES = 300 * 1024;
+
+/**
+ * Downscale + re-encode to WebP in the browser before upload so large phone
+ * photos stay under host body limits and upload fast. Server re-optimizes too.
+ * Returns the original file on any failure or when not worthwhile.
+ */
+export async function compressImageFile(file: File): Promise<File> {
+  if (
+    typeof document === 'undefined' ||
+    !file.type.startsWith('image/') ||
+    file.type === 'image/gif' ||
+    file.type === 'image/svg+xml' ||
+    file.size < CLIENT_SKIP_BYTES
+  ) {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, CLIENT_MAX_DIM / Math.max(bitmap.width, bitmap.height));
+    const w = Math.round(bitmap.width * scale);
+    const h = Math.round(bitmap.height * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close?.();
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/webp', 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' });
+  } catch {
+    return file;
+  }
+}
+
 /**
  * Upload one or many images via POST /api/upload directly to the database.
  * Uploads are sequential so `onProgress` stays meaningful; typical batches are
@@ -30,7 +68,7 @@ export async function uploadImages(
 
   for (let i = 0; i < files.length; i++) {
     const form = new FormData();
-    form.append('file', files[i]);
+    form.append('file', await compressImageFile(files[i]));
     if (folder) form.append('folder', folder);
 
     let res: Response;
@@ -82,6 +120,12 @@ export async function deleteCloudinaryImage(publicIdOrUrl: string): Promise<bool
 
 /** Alias for deleteCloudinaryImage */
 export const deleteStoredImage = deleteCloudinaryImage;
+
+/** Turn a legacy relative path (/api/images/..) into a full URL (browser only). */
+export function toAbsoluteUrl(src: string): string {
+  if (typeof window === 'undefined' || !src || !src.startsWith('/')) return src;
+  return `${window.location.origin}${src}`;
+}
 
 /** True for Cloudinary delivery URLs (https://res.cloudinary.com/...). */
 export function isCloudinaryUrl(src: string): boolean {

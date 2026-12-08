@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import {
   X,
@@ -29,7 +29,7 @@ import {
 import { Product, WORK_TYPES, OCCASIONS, MATERIALS, WEATHER_TYPES, ProductVariation, ProductColor } from '@/data/products';
 import { useCategories } from '@/lib/useCategories';
 import { FASHION_COLORS_50, autoDetectColor, getColorNameFromHex, ColorOption } from '@/data/colors';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, hasComboOffer } from '@/lib/utils';
 import { ImageColorPickerModal } from './ImageColorPickerModal';
 import { uploadImages, deleteCloudinaryImage, cloudinaryPublicIdFromUrl } from '@/lib/cloudinary';
 import { useToast } from '@/components/ui/Toast';
@@ -239,7 +239,7 @@ function SearchableAttributeSelect({
                     }}
                     className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-stone-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center justify-between cursor-pointer"
                   >
-                    <span>Add custom: "{searchQuery.trim()}"</span>
+                    <span>Add custom: &quot;{searchQuery.trim()}&quot;</span>
                     <Plus className="w-3.5 h-3.5 text-amber-700" />
                   </button>
                 )}
@@ -366,6 +366,41 @@ export function ProductFormModal({
   const [previewColorIndex, setPreviewColorIndex] = useState(0);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Unsaved-changes guard: dirty only after the initial load has settled.
+  const dirtyRef = useRef(false);
+  const readyRef = useRef(false);
+  useEffect(() => {
+    if (!isOpen) return;
+    readyRef.current = false;
+    dirtyRef.current = false;
+    const t = setTimeout(() => {
+      readyRef.current = true;
+    }, 800);
+    return () => clearTimeout(t);
+  }, [isOpen, editingProduct]);
+  useEffect(() => {
+    if (readyRef.current) dirtyRef.current = true;
+  }, [formData, colorVariations, variationsMatrix]);
+
+  const requestClose = () => {
+    if (dirtyRef.current && !window.confirm('You have unsaved changes. Close without saving?')) return;
+    onClose();
+  };
+
+  // Esc closes (with the guard) unless the color picker is on top.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || eyedropperImageUrl) return;
+      const t = e.target as HTMLElement;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return;
+      requestClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, eyedropperImageUrl]);
 
   // Load Initial Product Data for Editing
   useEffect(() => {
@@ -931,6 +966,41 @@ export function ProductFormModal({
     }
   };
 
+  // ── Publish checklist (derived) ──
+  const hasPhotos = colorVariations.some((c) => c.images.length > 0);
+  const activeVars = variationsMatrix.filter((v) => !v.isHidden && (v.size || '').trim() && (v.colorName || '').trim());
+  const pricedVars = activeVars.filter((v) => typeof v.price === 'number' && v.price > 0);
+  const costedVars = activeVars.filter((v) => typeof v.buyingPrice === 'number' && v.buyingPrice > 0);
+  const totalVarStock = variationsMatrix.reduce((sum, v) => sum + (Number(v.stock) || 0), 0);
+  const effectiveStock = totalVarStock > 0 ? totalVarStock : Number(formData.stock) || 0;
+  const priceList = pricedVars.map((v) => v.price as number);
+  const costList = costedVars.map((v) => v.buyingPrice as number);
+  const avgMargin = (() => {
+    const both = activeVars.filter((v) => (v.price ?? 0) > 0 && (v.buyingPrice ?? 0) > 0);
+    if (both.length === 0) return null;
+    return both.reduce((s, v) => s + (((v.price as number) - (v.buyingPrice as number)) / (v.price as number)) * 100, 0) / both.length;
+  })();
+  const comboActive = hasComboOffer({ tierDiscounts: formData.tierDiscounts });
+
+  const checklist: { id: string; step: 1 | 3 | 4; label: string; ok: boolean; optional?: boolean }[] = [
+    { id: 'name', step: 1, label: 'Product name', ok: Boolean(formData.name.trim()) },
+    { id: 'category', step: 1, label: 'Category', ok: Boolean(formData.category) },
+    { id: 'photos', step: 4, label: 'At least one photo', ok: hasPhotos },
+    { id: 'price', step: 4, label: 'Selling price on every variation', ok: activeVars.length > 0 && pricedVars.length === activeVars.length },
+    { id: 'stock', step: 4, label: 'Stock quantity', ok: effectiveStock > 0, optional: true },
+    { id: 'cost', step: 4, label: 'Buying price (to track profit)', ok: activeVars.length > 0 && costedVars.length === activeVars.length, optional: true }
+  ];
+  const missingRequired = checklist.filter((c) => !c.optional && !c.ok);
+  const missingOptional = checklist.filter((c) => c.optional && !c.ok);
+  const stepDone: Record<number, boolean> = {
+    1: Boolean(formData.name.trim() && formData.category),
+    2: Boolean(formData.material && formData.workType),
+    3: effectiveStock > 0,
+    4: hasPhotos && activeVars.length > 0 && pricedVars.length === activeVars.length,
+    5: true
+  };
+  const doneSteps = Object.values(stepDone).filter(Boolean).length;
+
   const discountPercentage = Math.round(
     ((formData.originalPrice - formData.price) / formData.originalPrice) * 100
   );
@@ -939,71 +1009,124 @@ export function ProductFormModal({
   const currentPreviewColor = colorVariations[previewColorIndex] || colorVariations[0];
   const livePreviewImage = currentPreviewColor?.images[currentPreviewColor?.mainImageIndex || 0] || currentPreviewColor?.images[0] || 'https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=1000&q=80';
 
-  return (
-    <div className="fixed h-full inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white border border-stone-200 rounded-3xl max-w-6xl w-full h-full flex flex-col shadow-2xl relative text-stone-900 overflow-hidden">
+  // ── Wizard steps (labels + helper text shown on every step) ──
+  const STEPS: { step: 1 | 2 | 3 | 4 | 5; short: string; title: string; desc: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { step: 1, short: 'Basics', title: 'Basic information', desc: 'Give your product a name and choose where it belongs in the shop.', icon: Package },
+    { step: 2, short: 'Attributes', title: 'Attributes & occasion', desc: 'Fabric, work and occasion help customers filter and find this product.', icon: Tag },
+    { step: 3, short: 'Pricing', title: 'Pricing, stock & offers', desc: 'Set your stock, free-delivery rule and any combo discounts.', icon: DollarSign },
+    { step: 4, short: 'Colors & photos', title: 'Colors, sizes & photos', desc: 'Upload photos for each color, then set price and stock for every size.', icon: Palette },
+    { step: 5, short: 'Features', title: 'Features & care', desc: 'Add the highlights and care notes, then publish to your store.', icon: Sparkles }
+  ];
+  const currentStep = STEPS[wizardStep - 1];
+  const progressPct = Math.round((doneSteps / STEPS.length) * 100);
 
-        {/* Header Bar */}
-        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-stone-200 shrink-0 bg-white z-10">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 bg-[#9B050B]/10 text-[#9B050B] rounded-xl border border-[#9B050B]/20">
-              <Palette className="w-5 h-5" />
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-stone-900/55 backdrop-blur-sm animate-in fade-in">
+      <div role="dialog" aria-modal="true" aria-label={editingProduct ? 'Edit product' : 'Add product'} className="pf-scope bg-white rounded-3xl max-w-5xl w-full h-full max-h-[960px] flex flex-col shadow-2xl relative text-stone-900 overflow-hidden ring-1 ring-black/5">
+
+        {/* Header */}
+        <div className="shrink-0 border-b border-stone-200 bg-white">
+          <div className="flex items-center justify-between gap-4 px-5 pt-5 pb-4 sm:px-8">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#9B050B] to-[#C71B20] text-white shadow-sm">
+                <Package className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-serif text-lg sm:text-xl font-bold leading-tight text-stone-900 truncate">
+                  {editingProduct ? `Edit: ${editingProduct.name}` : 'Add New Product'}
+                </h3>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  {editingProduct ? 'Changes go live on your store as soon as you save.' : 'Fill in the 5 steps below, then publish.'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-serif font-bold text-lg sm:text-xl text-stone-900">
-                {editingProduct ? 'Edit Product Item' : 'Color-Wise Variation & Product Builder'}
-              </h3>
-              <p className="text-xs text-stone-500 font-sans">
-                Upload images color-wise, pick color hex/name from photos with Eyedropper, & build size matrix
-              </p>
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="hidden sm:flex items-center gap-2.5">
+                <div className="h-1.5 w-28 overflow-hidden rounded-full bg-stone-100">
+                  <div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${progressPct}%` }} />
+                </div>
+                <span className="font-mono text-[11px] font-bold text-stone-500">{progressPct}%</span>
+              </div>
+              <button
+                onClick={requestClose}
+                aria-label="Close"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-500 hover:bg-stone-50 hover:text-stone-900 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-2 bg-stone-100 border border-stone-200 rounded-xl text-stone-600 hover:text-stone-900 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {/* Stepper */}
+          <ol className="flex items-start px-4 pb-5 sm:px-8" aria-label="Product steps">
+            {STEPS.map((st, idx) => {
+              const isActive = wizardStep === st.step;
+              const done = stepDone[st.step];
+              const Icon = st.icon;
+              return (
+                <li key={st.step} className="relative flex-1 min-w-0">
+                  {idx > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute top-[18px] right-1/2 h-0.5 w-full -translate-y-1/2 ${stepDone[STEPS[idx - 1].step] ? 'bg-emerald-400' : 'bg-stone-200'}`}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setWizardStep(st.step)}
+                    aria-current={isActive ? 'step' : undefined}
+                    className="group relative z-10 flex w-full flex-col items-center gap-1.5 cursor-pointer focus:outline-none"
+                  >
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-black transition-all ${
+                        isActive
+                          ? 'border-[#9B050B] bg-[#9B050B] text-white shadow-md shadow-[#9B050B]/25 scale-110'
+                          : done
+                          ? 'border-emerald-500 bg-emerald-500 text-white'
+                          : 'border-stone-300 bg-white text-stone-500 group-hover:border-stone-500'
+                      }`}
+                    >
+                      {done && !isActive ? <Check className="w-4 h-4" /> : isActive ? <Icon className="w-4 h-4" /> : st.step}
+                    </span>
+                    <span
+                      className={`px-1 text-center text-[11px] font-bold leading-tight ${isActive ? 'text-[#9B050B]' : 'text-stone-500 group-hover:text-stone-800'} ${isActive ? '' : 'hidden sm:block'}`}
+                    >
+                      {st.short}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
         </div>
 
         {/* Scrollable Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        <div className="flex-1 overflow-y-auto bg-stone-50/70 px-4 py-5 sm:px-8 sm:py-7 space-y-5">
 
-          {/* Wizard Navigation Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-stone-200 text-xs font-bold scrollbar-none">
-            {[
-              { step: 1, label: '1. Basic Info', icon: Package },
-              { step: 2, label: '2. Attributes & Occasion', icon: Tag },
-              { step: 3, label: '3. Pricing & Stock', icon: DollarSign },
-              { step: 4, label: '4. Colors & Photos', icon: Palette },
-              { step: 5, label: '5. Features & Care', icon: Sparkles }
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const isActive = wizardStep === tab.step;
-              return (
-                <button
-                  key={tab.step}
-                  type="button"
-                  onClick={() => setWizardStep(tab.step as any)}
-                  className={`px-3.5 py-2.5 rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${isActive
-                    ? 'bg-stone-900 text-white shadow-sm font-bold'
-                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border border-stone-200'
-                    }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-stone-500'}`} />
-                  <span>{tab.label}</span>
+          {/* What is still missing before this can be published */}
+          {missingRequired.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] text-amber-900">
+              <span className="font-bold">Still needed to publish:</span>
+              {missingRequired.map((m) => (
+                <button key={m.id} type="button" onClick={() => setWizardStep(m.step)} className="rounded-md border border-amber-300 bg-white px-2 py-0.5 font-bold hover:bg-amber-100 cursor-pointer">
+                  {m.label} →
                 </button>
-              );
-            })}
+              ))}
+            </div>
+          )}
+
+          {/* Step heading */}
+          <div className="flex items-start gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9B050B]">Step {wizardStep} of {STEPS.length}</p>
+              <h4 className="mt-1 font-serif text-xl sm:text-2xl font-bold text-stone-900">{currentStep.title}</h4>
+              <p className="mt-1 text-sm text-stone-500">{currentStep.desc}</p>
+            </div>
           </div>
 
-          {/* Split Screen Layout: Form Controls (Left) + Live Storefront Preview (Right) */}
           <div className="grid grid-cols-1 gap-8 items-start">
-
-            {/* Left Column (7 cols): Step Form Controls */}
             <div className="h-full lg:col-span-7 space-y-6">
-              <div className="space-y-6 text-xs font-sans">
+              <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-6 shadow-xs space-y-6 text-xs font-sans [&_label]:text-[12px]">
 
                 {/* STEP 1: BASIC INFO */}
                 {wizardStep === 1 && (
@@ -1137,6 +1260,19 @@ export function ProductFormModal({
                 {/* STEP 3: PRICING & INVENTORY */}
                 {wizardStep === 3 && (
                   <div className="space-y-4 animate-in fade-in">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                      {[
+                        { l: 'Selling price', v: priceList.length ? (Math.min(...priceList) === Math.max(...priceList) ? formatCurrency(priceList[0]) : `${formatCurrency(Math.min(...priceList))} – ${formatCurrency(Math.max(...priceList))}`) : 'Not set', warn: priceList.length === 0 },
+                        { l: 'Buying price', v: costList.length ? (Math.min(...costList) === Math.max(...costList) ? formatCurrency(costList[0]) : `${formatCurrency(Math.min(...costList))} – ${formatCurrency(Math.max(...costList))}`) : 'Not set', warn: false },
+                        { l: 'Avg. margin', v: avgMargin === null ? '—' : `${avgMargin.toFixed(0)}%`, warn: avgMargin !== null && avgMargin < 15 },
+                        { l: 'Total stock', v: `${effectiveStock} pcs · ${activeVars.length} variant${activeVars.length === 1 ? '' : 's'}`, warn: effectiveStock <= 0 }
+                      ].map((c) => (
+                        <div key={c.l} className={`rounded-xl border px-3.5 py-3 ${c.warn ? 'border-amber-200 bg-amber-50' : 'border-stone-200 bg-stone-50'}`}>
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">{c.l}</p>
+                          <p className="mt-1 font-mono text-sm font-black text-stone-900">{c.v}</p>
+                        </div>
+                      ))}
+                    </div>
                     <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl text-emerald-900 text-xs flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0 text-emerald-700 font-bold">
                         ৳
@@ -1188,6 +1324,11 @@ export function ProductFormModal({
                       <p className="text-[10px] text-stone-500">
                         e.g. 3 = buying 3 or more pieces of this product makes delivery FREE. Leave empty or 0 to disable.
                       </p>
+                      {comboActive && (
+                        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
+                          A combo offer is active below, so the &ldquo;free delivery&rdquo; tag is hidden on the product page and cards. Remove the combo conditions to show it again.
+                        </p>
+                      )}
                     </div>
 
                     {/* Combo / Quantity Tier Discounts Section */}
@@ -1796,42 +1937,90 @@ export function ProductFormModal({
                   </div>
                 )}
 
-                {/* Wizard Navigation Footer */}
-                <div className="pt-4 flex items-center justify-between border-t border-stone-200">
-                  {wizardStep > 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => setWizardStep((wizardStep - 1) as any)}
-                      className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold rounded-xl flex items-center gap-1 cursor-pointer"
-                    >
-                      <ChevronLeft className="w-4 h-4" /> Previous Step
-                    </button>
-                  ) : <div />}
+                {/* Step 5 review: publish checklist */}
+                {wizardStep === 5 && (
+                  <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4 space-y-2.5">
+                    <p className="text-xs font-bold text-stone-900">Ready to publish?</p>
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {checklist.map((c) => (
+                        <li key={c.id}>
+                          <button type="button" onClick={() => setWizardStep(c.step)} className="flex w-full items-center gap-2 rounded-lg bg-white border border-stone-200 px-3 py-2 text-left text-[11px] font-semibold cursor-pointer hover:border-stone-400">
+                            {c.ok ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <span className={`h-4 w-4 shrink-0 rounded-full border-2 ${c.optional ? 'border-stone-300' : 'border-amber-500'}`} />}
+                            <span className={c.ok ? 'text-stone-500' : 'text-stone-900'}>
+                              {c.label}
+                              {c.optional && !c.ok ? ' (recommended)' : ''}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {missingOptional.length > 0 && missingRequired.length === 0 && (
+                      <p className="text-[11px] text-stone-500">You can publish now — recommended items help you track stock and profit.</p>
+                    )}
+                  </div>
+                )}
 
-                  {wizardStep < 5 ? (
-                    <button
-                      type="button"
-                      onClick={() => setWizardStep((wizardStep + 1) as any)}
-                      className="px-5 py-2.5 bg-stone-900 text-white font-extrabold rounded-xl hover:bg-stone-800 flex items-center gap-1 cursor-pointer shadow-md"
-                    >
-                      Next Step <ChevronRight className="w-4 h-4" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleFinalSubmit}
-                      disabled={isSubmitting}
-                      className="px-6 py-2.5 bg-gradient-to-r from-[#9B050B] to-[#C71B20] text-white font-black rounded-xl shadow-lg hover:from-[#B8000A] hover:to-[#E0242A] cursor-pointer disabled:opacity-50"
-                    >
-                      {isSubmitting ? 'Saving Item...' : editingProduct ? 'Update Product Item' : 'Publish Product to Store'}
-                    </button>
-                  )}
-                </div>
               </div>
             </div>
-
-
           </div>
+        </div>
+
+        {/* Footer — always visible, outside the scroll area */}
+        <div className="shrink-0 border-t border-stone-200 bg-white px-4 py-3.5 sm:px-8 flex items-center justify-between gap-3">
+          {wizardStep > 1 ? (
+            <button
+              type="button"
+              onClick={() => setWizardStep((wizardStep - 1) as 1 | 2 | 3 | 4 | 5)}
+              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 text-sm font-bold text-stone-700 hover:bg-stone-50 transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" /> Back
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={requestClose}
+              className="inline-flex h-11 items-center rounded-xl px-4 text-sm font-bold text-stone-500 hover:text-stone-900 cursor-pointer"
+            >
+              Cancel
+            </button>
+          )}
+
+          <div className="hidden sm:flex items-center gap-1.5" aria-hidden="true">
+            {STEPS.map((st) => (
+              <span key={st.step} className={`h-1.5 rounded-full transition-all ${st.step === wizardStep ? 'w-6 bg-[#9B050B]' : stepDone[st.step] ? 'w-1.5 bg-emerald-400' : 'w-1.5 bg-stone-300'}`} />
+            ))}
+          </div>
+
+          {wizardStep < 5 ? (
+            <div className="flex items-center gap-2">
+              {editingProduct && missingRequired.length === 0 && (
+                <button
+                  type="button"
+                  onClick={handleFinalSubmit}
+                  disabled={isSubmitting}
+                  className="inline-flex h-11 items-center rounded-xl border border-stone-300 bg-white px-4 text-sm font-bold text-stone-900 hover:bg-stone-50 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isSubmitting ? 'Saving…' : 'Save now'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setWizardStep((wizardStep + 1) as 1 | 2 | 3 | 4 | 5)}
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-stone-900 px-5 text-sm font-bold text-white shadow-sm hover:bg-stone-800 transition-colors cursor-pointer"
+              >
+                Next: {STEPS[wizardStep].short} <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleFinalSubmit}
+              disabled={isSubmitting}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-[#9B050B] to-[#C71B20] px-6 text-sm font-bold text-white shadow-md hover:from-[#B8000A] hover:to-[#E0242A] transition-all cursor-pointer disabled:opacity-50"
+            >
+              {isSubmitting ? 'Saving…' : editingProduct ? 'Save changes' : 'Publish to store'}
+            </button>
+          )}
         </div>
       </div>
 

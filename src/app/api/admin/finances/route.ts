@@ -112,7 +112,7 @@ export async function GET(req: NextRequest) {
     });
 
     // Compute P&L Metrics based on Delivered & Completed Orders
-    let totalOrdersCount = orders.length;
+    const totalOrdersCount = orders.length;
     let deliveredOrdersCount = 0;
 
     let grossDeliveredRevenue = 0;

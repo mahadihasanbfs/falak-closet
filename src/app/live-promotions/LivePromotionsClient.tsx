@@ -5,6 +5,7 @@ import { Flame, Clock, Copy, Check } from 'lucide-react';
 import { ProductCard } from '@/components/product/ProductCard';
 import { PromotionBanner } from '@/lib/promotionBanners';
 import { Product } from '@/data/products';
+import { SmartImage } from '@/components/ui/SmartImage';
 
 interface CountdownTimerProps {
   saleEndsAt: string;
@@ -116,11 +117,12 @@ export default function LivePromotionsClient({
               <div className="space-y-3">
                 {promo.bannerImage && (
                   <div className="relative w-full h-40 rounded-2xl overflow-hidden bg-stone-100">
-                    <img
+                    <SmartImage
                       src={promo.bannerImage}
                       alt={promo.title}
-                      className="object-cover w-full h-full hover:scale-105 transition-transform duration-500"
-                      loading="lazy"
+                      fill
+                      sizes="(max-width: 768px) 100vw, 400px"
+                      className="object-cover hover:scale-105 transition-transform duration-500"
                     />
                   </div>
                 )}

@@ -74,7 +74,7 @@ export function useWishlist(products: Product[], user?: { id?: string } | null) 
 
   // Resolve product IDs to full Product objects (using products catalog or cached objects)
   const wishlist = useMemo(() => {
-    let cachedMap = new Map<string, any>();
+    const cachedMap = new Map<string, any>();
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem('falak_wishlist');

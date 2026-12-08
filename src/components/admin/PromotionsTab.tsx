@@ -460,7 +460,7 @@ export function PromotionsTab({
             <div className="col-span-full py-16 text-center text-stone-500 bg-white rounded-3xl border border-stone-200">
               <Tag className="w-10 h-10 mx-auto text-stone-400 mb-2" />
               <p className="font-bold text-stone-700">No promo vouchers found.</p>
-              <p className="text-xs text-stone-400 mt-1">Click "Create New Voucher" or adjust your search filters.</p>
+              <p className="text-xs text-stone-400 mt-1">Click &quot;Create New Voucher&quot; or adjust your search filters.</p>
             </div>
           )}
         </div>

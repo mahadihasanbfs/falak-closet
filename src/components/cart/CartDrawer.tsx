@@ -156,7 +156,7 @@ export function CartDrawer() {
                         </span>
                       ) : (
                         <span>
-                          Buy <strong className="text-[#A80C14]">{quantityFreeDelivery.requiredQty - quantityFreeDelivery.currentQty}</strong> more of <strong className="text-stone-900 dark:text-stone-100">"{quantityFreeDelivery.productName}"</strong> for FREE Delivery!
+                          Buy <strong className="text-[#A80C14]">{quantityFreeDelivery.requiredQty - quantityFreeDelivery.currentQty}</strong> more of <strong className="text-stone-900 dark:text-stone-100">&quot;{quantityFreeDelivery.productName}&quot;</strong> for FREE Delivery!
                         </span>
                       )
                     ) : (

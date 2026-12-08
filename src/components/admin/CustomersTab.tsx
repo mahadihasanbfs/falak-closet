@@ -12,6 +12,7 @@ import { OrderRecord } from '@/context/CartContext';
 import { Product } from '@/data/products';
 import { formatCurrency } from '@/lib/utils';
 import { useAdminDashboard } from '@/components/admin/AdminDashboardContext';
+import { SmartImage } from '@/components/ui/SmartImage';
 
 interface CustomersTabProps {
   orders: OrderRecord[];
@@ -311,13 +312,14 @@ function CartDetailModal({
                   className="flex items-start gap-4 p-3.5 rounded-2xl bg-stone-50 dark:bg-stone-800/60 border border-stone-100 dark:border-stone-700/50"
                 >
                   {/* Image */}
-                  <div className="w-16 h-16 rounded-xl overflow-hidden bg-stone-200 dark:bg-stone-700 flex-shrink-0">
+                  <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-stone-200 dark:bg-stone-700 flex-shrink-0">
                     {imageSrc ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <SmartImage
                         src={imageSrc}
                         alt={item.product?.name ?? item.productId}
-                        className="w-full h-full object-cover"
+                        fill
+                        sizes="64px"
+                        className="object-cover"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">

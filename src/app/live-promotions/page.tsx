@@ -84,7 +84,7 @@ export default async function LivePromotionsPage() {
         'url': 'https://falakcloset.com/live-promotions',
         'image': banners[0]?.bannerImage || 'https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=1200&q=80',
         'startDate': now.toISOString(),
-        'endDate': saleEndsAtStr || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+        'endDate': saleEndsAtStr || new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString()
       },
       {
         '@type': 'ItemList',

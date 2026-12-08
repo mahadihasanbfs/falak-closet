@@ -10,6 +10,8 @@ export default function AdminOrdersPage() {
     <OrdersTab
       onSelectOrderReceipt={(order) => admin.setSelectedOrderReceipt(order)}
       onUpdateOrderStatus={admin.handleUpdateOrderStatus}
+      onBulkUpdateStatus={admin.handleBulkUpdateOrderStatus}
+      onDeleteOrders={admin.handleDeleteOrders}
       onUpdatePaymentStatus={admin.handleUpdatePaymentStatus}
       onOpenCreateOrderModal={() => admin.setIsCreateOrderOpen(true)}
       searchQuery={admin.globalSearchQuery}

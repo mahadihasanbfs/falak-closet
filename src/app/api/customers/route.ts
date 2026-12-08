@@ -126,6 +126,7 @@ export async function GET(req: NextRequest) {
     }
 
     for (const o of orders) {
+      if (o.shippingAddress?.phone === 'WALKIN') continue; // anonymous in-store sale
       const key = o.shippingAddress?.phone || o.userEmail || 'Guest';
       const ip = o.userIp || FALLBACK_IP;
       const existing = map.get(key);
@@ -249,5 +250,48 @@ export async function GET(req: NextRequest) {
       { success: false, error: 'Failed to fetch customers' },
       { status: 500 }
     );
+  }
+}
+
+// ─── POST /api/customers — admin adds a customer without an order ────────────
+// body: { name, phone, district?, address? }  → { success, existing, customer }
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => null);
+    const name = String(body?.name ?? '').trim();
+    const digits = String(body?.phone ?? '').replace(/\D/g, '').replace(/^88/, '');
+    const district = String(body?.district ?? '').trim() || 'Dhaka';
+    const address = String(body?.address ?? '').trim();
+
+    if (!name) return NextResponse.json({ success: false, error: 'Customer name is required' }, { status: 400 });
+    if (digits.length !== 11 || !digits.startsWith('01')) {
+      return NextResponse.json({ success: false, error: 'Enter a valid 11-digit mobile number (01XXXXXXXXX)' }, { status: 400 });
+    }
+
+    const email = `${digits}@falakcloset.com`;
+    const found = await prisma.user.findFirst({ where: { OR: [{ phone: digits }, { email }] } });
+    const user = found
+      ? found
+      : await prisma.user.create({ data: { email, phone: digits, name, district, fullAddress: address } });
+
+    return NextResponse.json(
+      {
+        success: true,
+        existing: Boolean(found),
+        customer: {
+          name: user.name,
+          phone: user.phone,
+          district: user.district || 'Dhaka',
+          address: user.fullAddress || '',
+          totalOrders: 0,
+          totalSpent: 0,
+          userBlocked: Boolean(user.isBlocked),
+        },
+      },
+      { status: found ? 200 : 201 }
+    );
+  } catch (err) {
+    console.error('[POST /api/customers]', err);
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Could not save customer' }, { status: 500 });
   }
 }

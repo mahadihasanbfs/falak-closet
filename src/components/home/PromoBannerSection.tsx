@@ -6,6 +6,7 @@ import { Tag, Sparkles, Truck, ShieldCheck, ArrowRight, Copy, Check } from 'luci
 import type { PromotionBanner } from '@/lib/promotionBanners';
 import { useCart } from '@/context/CartContext';
 import { formatCurrency } from '@/lib/utils';
+import { SmartImage } from '@/components/ui/SmartImage';
 
 interface PromoBannerSectionProps {
   /**
@@ -38,11 +39,12 @@ export function PromoBannerSection({ banner }: PromoBannerSectionProps) {
           <div className="lg:col-span-2 bg-gradient-to-r from-[#A80C14] via-[#8C0A10] to-[#A80C14] rounded-3xl p-5 sm:p-8 text-white relative overflow-hidden shadow-xl flex flex-col justify-between gap-5 sm:gap-6">
             {/* Admin-uploaded art (optional) sits behind the brand gradient */}
             {banner.bannerImage && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <SmartImage
                 src={banner.bannerImage}
                 alt=""
-                className="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none"
+                fill
+                sizes="(max-width: 1280px) 100vw, 1280px"
+                className="object-cover opacity-30 pointer-events-none"
               />
             )}
             <div className="absolute top-0 right-0 w-80 h-80 bg-white/10 rounded-full blur-2xl pointer-events-none" />

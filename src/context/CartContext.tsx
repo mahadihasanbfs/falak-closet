@@ -103,6 +103,12 @@ export interface UserProfile {
   fullAddress: string;
 }
 
+/** `keepCart`: do not empty the cart (order placed outside the cart flow). `strict`: throw if the server rejects the order instead of falling back to a local-only copy. */
+export interface PlaceOrderOptions {
+  keepCart?: boolean;
+  strict?: boolean;
+}
+
 interface CartContextType {
   cart: CartItem[];
   addToCart: (product: Product, color: string, size: string, quantity?: number) => void;
@@ -167,7 +173,10 @@ interface CartContextType {
 
   // Order Creation & Tracking History
   orders: OrderRecord[];
-  placeOrder: (orderData: Omit<OrderRecord, 'id' | 'date' | 'status' | 'trackingNumber' | 'estimatedDelivery'>) => Promise<OrderRecord>;
+  placeOrder: (
+    orderData: Omit<OrderRecord, 'id' | 'date' | 'status' | 'trackingNumber' | 'estimatedDelivery'>,
+    options?: PlaceOrderOptions
+  ) => Promise<OrderRecord>;
   getOrderById: (orderId: string) => OrderRecord | undefined;
   getOrdersByPhone: (phone: string) => OrderRecord[];
   refreshOrdersFromApi: () => Promise<void>;
@@ -878,7 +887,8 @@ export function CartProvider({
 
   // Place order with API post to /api/orders
   const placeOrder = async (
-    orderData: Omit<OrderRecord, 'id' | 'date' | 'status' | 'trackingNumber' | 'estimatedDelivery'>
+    orderData: Omit<OrderRecord, 'id' | 'date' | 'status' | 'trackingNumber' | 'estimatedDelivery'>,
+    options: PlaceOrderOptions = {}
   ): Promise<OrderRecord> => {
     const randomNum = Math.floor(10000 + Math.random() * 90000);
     const orderId = `FLK-${randomNum}`;
@@ -910,8 +920,11 @@ export function CartProvider({
         if (data.warning) {
           console.warn('Order submission warning:', data.warning);
         }
+      } else if (options.strict) {
+        throw new Error(data?.error || 'The store could not accept this order.');
       }
     } catch (e) {
+      if (options.strict) throw e;
       console.warn('API post fallback to local state:', e);
     }
 
@@ -922,7 +935,7 @@ export function CartProvider({
       } catch {}
       return updated;
     });
-    clearCart();
+    if (!options.keepCart) clearCart();
 
     // Real-Time Socket Notification to Admin
     sendNewOrderNotification(finalOrder);

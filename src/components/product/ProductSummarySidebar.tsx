@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Star, Truck, Gift } from 'lucide-react';
 import { Product, ProductColor } from '@/data/products';
-import { formatCurrency, toBengaliNumber } from '@/lib/utils';
+import { formatCurrency, toBengaliNumber, hasComboOffer } from '@/lib/utils';
 
 interface ProductSummarySidebarProps {
   product: Product;
@@ -215,8 +215,8 @@ export function ProductSummarySidebar({
         )}
       </div>
 
-      {/* Free Delivery Offer Tag */}
-      {product.freeDeliveryQuantity && product.freeDeliveryQuantity > 0 ? (
+      {/* Free Delivery Offer Tag — hidden when a combo offer is active */}
+      {!hasComboOffer(product) && product.freeDeliveryQuantity && product.freeDeliveryQuantity > 0 ? (
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs sm:text-sm font-bold shadow-2xs">
           <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>

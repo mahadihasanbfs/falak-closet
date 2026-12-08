@@ -279,7 +279,7 @@ export default async function ShippingPolicyPage() {
               Need assistance with shipping or delivery?
             </h4>
             <p className="text-xs text-stone-500 mt-0.5">
-              Contact our support team or check your parcel's live status.
+              Contact our support team or check your parcel&apos;s live status.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0">

@@ -10,7 +10,7 @@ import { useCart } from '@/context/CartContext';
 import { useAnalytics } from '@/context/AnalyticsContext';
 import { useToast } from '@/components/ui/Toast';
 import { AuthModal } from '@/components/ui/AuthModal';
-import { toBengaliNumber } from '@/lib/utils';
+import { toBengaliNumber, hasComboOffer } from '@/lib/utils';
 
 interface ProductCardProps {
   product: Product;
@@ -41,7 +41,8 @@ export function ProductCard({ product, selectedColor }: ProductCardProps) {
   const isWishlisted = isInWishlist(product?.id);
 
   const sizesList = product?.sizes && product.sizes.length > 0 ? product.sizes : ['Free Size'];
-  const freeDeliveryQty = Number(product?.freeDeliveryQuantity) || 0;
+  // A product with a combo (quantity-tier) offer never advertises free delivery.
+  const freeDeliveryQty = hasComboOffer(product) ? 0 : Number(product?.freeDeliveryQuantity) || 0;
 
   // Active combo tier discounts (sorted by minQuantity ascending)
   const sortedTierDiscounts = React.useMemo(() => {

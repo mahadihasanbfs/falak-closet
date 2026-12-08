@@ -36,6 +36,9 @@ import { formatCurrency, getProductVariationPrice, getProductVariationImage, get
 import { ORDER_STATUSES } from '@/lib/orderStatuses';
 import { getSearchableTerms, calculateShippingFee } from '@/lib/shipping/locationBilingual';
 import { useToast } from '@/components/ui/Toast';
+import { SmartImage } from '@/components/ui/SmartImage';
+import { OrderStepper } from '@/components/admin/orders/OrderStepper';
+import { nextActionLabel, nextStatus, whatsappLink } from '@/lib/orderFlow';
 
 interface OrderDetailsModalProps {
   order: OrderRecord;
@@ -43,6 +46,10 @@ interface OrderDetailsModalProps {
   onUpdateOrderStatus: (orderId: string, status: OrderRecord['status']) => void;
   onUpdatePaymentStatus: (orderId: string, paymentStatus: string) => void;
   onPrintReceipt: (order: OrderRecord) => void;
+  /** Called after a manual "refresh from Pathao" changed something, so the list can reload. */
+  onCourierSynced?: () => void;
+  /** When provided, shows a "Delete order" action (the parent asks for the final confirmation). */
+  onDelete?: () => void;
 }
 
 const STATUS_OPTIONS: OrderRecord['status'][] = [...ORDER_STATUSES];
@@ -762,9 +769,36 @@ export function OrderDetailsModal({
   onUpdateOrderStatus,
   onUpdatePaymentStatus,
   onPrintReceipt,
+  onCourierSynced,
+  onDelete,
 }: OrderDetailsModalProps) {
   const { showToast } = useToast();
   const [isPathaoModalOpen, setIsPathaoModalOpen] = useState(false);
+  const [isSyncingCourier, setIsSyncingCourier] = useState(false);
+
+  /** Ask Pathao for this one shipment's latest status. */
+  const refreshFromPathao = async () => {
+    if (isSyncingCourier) return;
+    setIsSyncingCourier(true);
+    try {
+      const res = await fetch('/api/admin/orders/sync-pathao', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderNumber: order.id }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
+      if (!data.configured) showToast({ type: 'info', title: 'Pathao not configured', subtitle: 'Add the Pathao credentials on the server.' });
+      else if (data.updated > 0) {
+        showToast({ type: 'info', title: 'Updated from Pathao', subtitle: `Status: ${data.changes[0]?.to ?? 'changed'}` });
+        onCourierSynced?.();
+      } else showToast({ type: 'info', title: 'Already up to date', subtitle: 'Pathao has no newer status.' });
+    } catch (e) {
+      showToast({ type: 'info', title: 'Could not reach Pathao', subtitle: (e as Error).message });
+    } finally {
+      setIsSyncingCourier(false);
+    }
+  };
 
   /* ESC to close + lock body scroll while open. */
   useEffect(() => {
@@ -813,10 +847,12 @@ export function OrderDetailsModal({
               </div>
               <p className="text-[11px] text-stone-500 flex items-center gap-1.5 mt-0.5">
                 <Calendar className="w-3 h-3 text-stone-400" />
-                {new Date(order.date || order.createdAt || Date.now()).toLocaleString('en-BD', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                })}
+                {order.date || order.createdAt
+                  ? new Date(order.date || (order.createdAt as number)).toLocaleString('en-BD', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })
+                  : '—'}
               </p>
             </div>
           </div>
@@ -830,6 +866,45 @@ export function OrderDetailsModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-5">
+          {/* Progress */}
+          <div className="rounded-2xl border border-stone-200 bg-white px-4 py-5 sm:px-8">
+            <OrderStepper status={order.status} />
+          </div>
+
+          {order.consignmentId && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/60 px-4 py-3">
+              <div className="flex items-center gap-3">
+                <Truck className="w-5 h-5 shrink-0 text-[#9B050B]" />
+                <div>
+                  <p className="text-xs font-bold text-stone-900">Pathao: {order.courierStatus || 'Pending'}</p>
+                  <p className="font-mono text-[11px] text-stone-500">Consignment {order.consignmentId} · updates automatically</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={refreshFromPathao}
+                disabled={isSyncingCourier}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 text-xs font-bold text-[#9B050B] hover:bg-rose-50 disabled:opacity-60 cursor-pointer"
+              >
+                <Loader2 className={`w-3.5 h-3.5 ${isSyncingCourier ? 'animate-spin' : 'hidden'}`} />
+                {isSyncingCourier ? 'Checking…' : 'Refresh status'}
+              </button>
+            </div>
+          )}
+
+          {isPendingPayment && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <p className="text-xs font-bold text-amber-900">
+                bKash payment is waiting for verification
+                <span className="block font-medium text-amber-800">Check TrxID {order.paymentTrxId || '—'} from {order.paymentSenderNumber || 'sender'} in your bKash, then verify.</span>
+              </p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => onUpdatePaymentStatus(order.id, 'Verified')} className="h-9 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer">Verify payment</button>
+                <button type="button" onClick={() => onUpdatePaymentStatus(order.id, 'Rejected')} className="h-9 rounded-lg border border-rose-200 bg-white px-3 text-xs font-bold text-rose-700 hover:bg-rose-50 cursor-pointer">Reject</button>
+              </div>
+            </div>
+          )}
+
           {/* Customer / Shipping / Payment grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Customer */}
@@ -841,6 +916,16 @@ export function OrderDetailsModal({
               <p className="text-[11px] text-stone-600 font-mono flex items-center gap-1.5">
                 <Phone className="w-3 h-3 text-stone-400" /> {sh.phone}
               </p>
+              {sh.phone && sh.phone !== 'N/A' && (
+                <div className="flex gap-2 pt-1">
+                  <a href={`tel:${sh.phone}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-[11px] font-bold text-stone-700 hover:bg-stone-50">
+                    <Phone className="w-3.5 h-3.5" /> Call
+                  </a>
+                  <a href={whatsappLink(sh.phone, `Hello ${sh.fullName}, regarding your order #${order.id} from Falak Closet.`)} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100">
+                    WhatsApp
+                  </a>
+                </div>
+              )}
             </div>
 
             {/* Shipping address */}
@@ -960,10 +1045,12 @@ export function OrderDetailsModal({
                   <div key={idx} className="p-4 flex items-center justify-between gap-4 text-xs hover:bg-stone-50/50 transition-colors">
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       {itemImg && (
-                        // eslint-disable-next-javascript-element-type/no-img-element
-                        <img
+                        <SmartImage
                           src={itemImg}
                           alt={name}
+                          width={44}
+                          height={52}
+                          sizes="44px"
                           className="w-11 h-13 object-cover rounded-lg border border-stone-200 shrink-0 shadow-2xs"
                         />
                       )}
@@ -1057,6 +1144,15 @@ export function OrderDetailsModal({
             </select>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            {nextStatus(order.status) && !isPendingPayment && (
+              <button
+                type="button"
+                onClick={() => onUpdateOrderStatus(order.id, nextStatus(order.status) as OrderRecord['status'])}
+                className="px-4 py-2.5 bg-stone-900 hover:bg-[#9B050B] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-md"
+              >
+                {nextActionLabel(nextStatus(order.status) as OrderRecord['status'])} →
+              </button>
+            )}
             {order.consignmentId ? (
               <a
                 href={`https://merchant.pathao.com/courier/orders/${order.consignmentId}`}
@@ -1080,6 +1176,16 @@ export function OrderDetailsModal({
               </button>
             )}
 
+            {onDelete && (
+              <button
+                type="button"
+                onClick={onDelete}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                title="Permanently delete this order"
+              >
+                Delete order
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

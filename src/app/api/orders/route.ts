@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { buildOrderData, serializeOrder, OrderValidationError, adjustStockForOrderItems } from '@/lib/orders';
+import { isAdminAuthenticated } from '@/lib/session';
+import { buildOrderData, generateOrderNumber, serializeOrder, OrderValidationError, adjustStockForOrderItems } from '@/lib/orders';
 import { evaluatePromotion } from '@/lib/promotions';
 import { getPathaoDeliveryFee, calculateOrderWeight } from '@/lib/shipping/pathao';
 import { getStoreSettingsSafe, getAnnouncementSafe } from '@/lib/siteSettings';
@@ -47,22 +48,35 @@ const ORDER_SORTS = ['date', 'total'] as const;
 
 export async function GET(req: NextRequest) {
   try {
+    const sp = req.nextUrl.searchParams;
+
+    // Public order tracking: ONE exact order-id / tracking-number lookup, nothing else.
+    // Listing, searching by phone/name and pagination expose customer data → admin only.
+    const isLookup = !sp.has('page') && !sp.has('pageSize') && sp.has('query');
+    if (isLookup) {
+      const raw = (sp.get('query') || '').trim().replace(/^#/, '');
+      if (!raw) return NextResponse.json({ success: true, orders: [] });
+      const upper = raw.toUpperCase();
+      const rows = await prisma.order.findMany({
+        where: {
+          OR: [
+            { orderNumber: { in: [raw, upper, `FLK-${upper}`] } },
+            { trackingNumber: { in: [raw, upper] } },
+          ],
+        },
+        take: 5,
+      });
+      return NextResponse.json({ success: true, orders: rows.map(serializeOrder) });
+    }
+
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
+
     const orders = await prisma.order.findMany({ orderBy: { createdAt: 'desc' } });
     const serialized = orders.map(serializeOrder);
 
-    const sp = req.nextUrl.searchParams;
     if (!sp.has('page') && !sp.has('pageSize')) {
-      if (sp.has('query')) {
-        const query = (sp.get('query') || '').trim().replace(/^#/, '').toLowerCase();
-        const searched = query
-          ? serialized.filter((o) => {
-              const oId = o.id.toLowerCase();
-              const track = (o.trackingNumber || '').toLowerCase();
-              return oId === query || oId === `flk-${query}` || (track && track === query);
-            })
-          : [];
-        return NextResponse.json({ success: true, orders: searched });
-      }
       return NextResponse.json({ success: true, orders: serialized });
     }
 
@@ -166,6 +180,26 @@ export async function POST(req: Request) {
     const body = await req.json();
     const data = buildOrderData(body);
     let warning: string | undefined = undefined;
+
+    // Idempotency: a retry/double-submit reuses the same order number. Return the
+    // existing order instead of creating a duplicate (and deducting stock twice).
+    // A genuine collision (different customer) gets a fresh number.
+    const clash = await prisma.order.findFirst({ where: { orderNumber: data.orderNumber } });
+    if (clash) {
+      if (clash.shippingAddress?.phone === data.shippingAddress?.phone) {
+        return NextResponse.json(
+          { success: true, message: 'Order already placed', order: serializeOrder(clash) },
+          { status: 200 }
+        );
+      }
+      for (let i = 0; i < 5; i++) {
+        const candidate = generateOrderNumber();
+        if (!(await prisma.order.findFirst({ where: { orderNumber: candidate }, select: { id: true } }))) {
+          data.orderNumber = candidate;
+          break;
+        }
+      }
+    }
 
     const subtotal = data.subtotal;
 
@@ -275,6 +309,8 @@ export async function POST(req: Request) {
     // not turn a successful purchase into an error response.
     try {
       const { fullName, phone, district, city, fullAddress, street } = order.shippingAddress;
+      // Anonymous in-store sales ("WALKIN") are not customers — never create a profile for them.
+      if (phone === 'WALKIN') throw new Error('walk-in sale: no customer profile');
       const email =
         order.userEmail ||
         (fullName ? `${fullName.toLowerCase().replace(/[^a-z0-9]/g, '')}@falakcloset.com` : '') ||
@@ -380,6 +416,70 @@ export async function PATCH(req: Request) {
     });
   } catch (err) {
     console.error('[PATCH /api/orders]', err);
+    return NextResponse.json({ success: false, error: errorMessage(err) }, { status: 500 });
+  }
+}
+
+// ─── DELETE /api/orders — admin only ─────────────────────────────────────────
+// body: { ids: string[] }  (database id or order number, up to 100)
+// Stock is restored for orders that have not shipped yet; shipped/delivered orders
+// keep their stock deduction (the goods left the shop).
+const KEEP_STOCK_ON_DELETE = new Set(['Shipped', 'Out for Delivery', 'Delivered', 'Completed']);
+const ALREADY_RESTOCKED = new Set(['Cancelled', 'Returned', 'Refunded', 'Payment Failed', 'Failed Delivery']);
+
+export async function DELETE(req: NextRequest) {
+  try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
+    const body = await req.json().catch(() => null);
+    const ids: string[] = Array.isArray(body?.ids)
+      ? body.ids.map((x: unknown) => String(x).trim()).filter(Boolean)
+      : body?.id
+      ? [String(body.id).trim()]
+      : [];
+    if (ids.length === 0) {
+      return NextResponse.json({ success: false, error: 'No order selected' }, { status: 400 });
+    }
+    if (ids.length > 100) {
+      return NextResponse.json({ success: false, error: 'Delete at most 100 orders at a time' }, { status: 400 });
+    }
+
+    let deleted = 0;
+    let restocked = 0;
+    const failed: string[] = [];
+
+    for (const id of ids) {
+      try {
+        const isObjectId = /^[a-f\d]{24}$/i.test(id);
+        const order = await prisma.order.findFirst({ where: isObjectId ? { id } : { orderNumber: id } });
+        if (!order) {
+          failed.push(id);
+          continue;
+        }
+        if (!KEEP_STOCK_ON_DELETE.has(order.status) && !ALREADY_RESTOCKED.has(order.status)) {
+          try {
+            await adjustStockForOrderItems(order.items, 'increase');
+            restocked += 1;
+          } catch (stockErr) {
+            console.error('[DELETE /api/orders] restock failed:', stockErr);
+          }
+        }
+        await prisma.order.delete({ where: { id: order.id } });
+        deleted += 1;
+        void broadcastSocketEventServer('order_deleted', { id: order.orderNumber, _id: order.id });
+      } catch (err) {
+        console.error('[DELETE /api/orders]', id, err);
+        failed.push(id);
+      }
+    }
+
+    if (deleted === 0) {
+      return NextResponse.json({ success: false, error: 'Order not found — it may already be deleted', deleted, restocked, failed }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, deleted, restocked, failed });
+  } catch (err) {
+    console.error('[DELETE /api/orders]', err);
     return NextResponse.json({ success: false, error: errorMessage(err) }, { status: 500 });
   }
 }

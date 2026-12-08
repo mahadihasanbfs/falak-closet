@@ -18,6 +18,8 @@ export default function AdminProductsPage() {
       }}
       onDeleteProduct={admin.handleDeleteProduct}
       onUpdateStock={admin.handleUpdateStock}
+      onDuplicateProduct={admin.handleDuplicateProduct}
+      onBulkDelete={admin.handleBulkDeleteProducts}
       searchQuery={admin.globalSearchQuery}
       productsFeedCount={admin.productsList.length}
       catalogVersion={admin.catalogVersion}

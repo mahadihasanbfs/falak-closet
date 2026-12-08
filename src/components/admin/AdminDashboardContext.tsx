@@ -88,9 +88,14 @@ export interface AdminDashboardContextValue {
   handleSaveProduct: (productData: Partial<Product>) => Promise<boolean>;
   handleUpdateStock: (id: string, newStock: number) => Promise<void>;
   handleDeleteProduct: (id: string) => Promise<void>;
+  handleBulkDeleteProducts: (ids: string[]) => Promise<void>;
+  handleDuplicateProduct: (product: Product) => Promise<boolean>;
 
   // Order handlers
   handleUpdateOrderStatus: (orderId: string, newStatus: OrderRecord['status']) => Promise<void>;
+  handleBulkUpdateOrderStatus: (orderIds: string[], newStatus: OrderRecord['status']) => Promise<void>;
+  /** Permanently delete orders (database ids or order numbers). Resolves to how many were deleted. */
+  handleDeleteOrders: (ids: string[]) => Promise<number>;
   handleUpdatePaymentStatus: (orderId: string, paymentStatus: string) => Promise<void>;
   handleDirectOrderCreated: (newOrder: OrderRecord) => void;
 
@@ -520,39 +525,100 @@ function cleanReasonQueryParam() {
     addToast('info', `Stock updated to ${newStock} pcs.`);
   };
 
-  // Delete Product
-  const handleDeleteProduct = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this product item?')) return;
+  /** Image URLs still used by products other than `excludeIds` (duplicates share images). */
+  const imagesUsedElsewhere = (excludeIds: Set<string>) => {
+    const used = new Set<string>();
+    for (const p of productsList) {
+      if (excludeIds.has(p.id)) continue;
+      (p.images || []).forEach((u) => used.add(u));
+      (p.colors || []).forEach((c) => (c.images || []).forEach((u) => used.add(u)));
+      (p.variations || []).forEach((v) => v.imageUrl && used.add(v.imageUrl));
+    }
+    return used;
+  };
 
-    // Snapshot before the row disappears — needed for the Cloudinary cleanup.
+  /** Delete one product on the server + clean its images that nothing else uses. No confirm prompt. */
+  const deleteProductSilently = async (id: string, keep: Set<string>): Promise<string | null> => {
     const product = productsList.find((p) => p.id === id);
     const result = await requestJson(`/api/products/${id}`, { method: 'DELETE' });
+    if (!result.ok) return result.error;
 
-    if (!result.ok) {
-      addToast('error', `Delete failed: ${result.error}`);
-      return;
-    }
-
-    // Best-effort destroy of assets this product owned (database or Cloudinary)
     const ownedUrls = new Set<string>([
       ...(product?.images || []),
       ...(product?.colors || []).flatMap((c) => c.images || []),
     ]);
     for (const url of ownedUrls) {
+      if (keep.has(url)) continue; // still used by another product (e.g. a duplicate)
       const publicId = cloudinaryPublicIdFromUrl(url);
-      if (publicId) {
-        deleteCloudinaryImage(publicId);
-      }
+      if (publicId) deleteCloudinaryImage(publicId);
     }
-
-    setProductsList((prev) => prev.filter((p) => p.id !== id));
     sendProductUpdateNotification({ type: 'delete', id });
+    return null;
+  };
+
+  const afterCatalogChange = () => {
     refreshProductsFromApi();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('falak:products-changed'));
     }
     setCatalogVersion((v) => v + 1);
+  };
+
+  // Delete Product
+  const handleDeleteProduct = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this product item?')) return;
+
+    const err = await deleteProductSilently(id, imagesUsedElsewhere(new Set([id])));
+    if (err) {
+      addToast('error', `Delete failed: ${err}`);
+      return;
+    }
+
+    setProductsList((prev) => prev.filter((p) => p.id !== id));
+    afterCatalogChange();
     addToast('warning', 'Product deleted from inventory catalog.');
+  };
+
+  // Delete many products behind a single confirmation.
+  const handleBulkDeleteProducts = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    if (!confirm(`Delete ${ids.length} product${ids.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
+
+    const keep = imagesUsedElsewhere(new Set(ids));
+    const deleted: string[] = [];
+    let failed = 0;
+    for (const id of ids) {
+      const err = await deleteProductSilently(id, keep);
+      if (err) failed += 1;
+      else deleted.push(id);
+    }
+    if (deleted.length > 0) {
+      setProductsList((prev) => prev.filter((p) => !deleted.includes(p.id)));
+      afterCatalogChange();
+    }
+    addToast(failed ? 'error' : 'warning', failed ? `Deleted ${deleted.length}, ${failed} failed.` : `${deleted.length} product${deleted.length > 1 ? 's' : ''} deleted.`);
+  };
+
+  // Duplicate: create a copy right away (new slug, " (Copy)" title) so the admin can tweak it.
+  const handleDuplicateProduct = async (product: Product): Promise<boolean> => {
+    const { id: _id, slug: _slug, createdAt: _c, updatedAt: _u, reviewsList: _r, ...rest } = product;
+    void _id; void _slug; void _c; void _u; void _r;
+    const copy: Partial<Product> = {
+      ...rest,
+      name: `${product.name} (Copy)`,
+      code: product.code ? `${product.code}-COPY` : product.code,
+      rating: 0,
+      reviewCount: 0,
+    };
+    const result = await requestJson('/api/products', jsonInit('POST', copy));
+    if (!result.ok) {
+      addToast('error', `Could not duplicate "${product.name}": ${result.error}`);
+      return false;
+    }
+    await fetchAllData();
+    afterCatalogChange();
+    addToast('success', `Copy of "${product.name}" created. Edit it to finish.`);
+    return true;
   };
 
   // Update Order Status
@@ -567,6 +633,51 @@ function cleanReasonQueryParam() {
     setOrdersList((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)));
     sendOrderUpdateNotification({ id: orderId, status: newStatus });
     addToast('success', `Order #${orderId} status changed to ${newStatus}.`);
+  };
+
+  // Move many orders to one status with a single summary toast.
+  const handleBulkUpdateOrderStatus = async (orderIds: string[], newStatus: OrderRecord['status']) => {
+    if (orderIds.length === 0) return;
+    const done: string[] = [];
+    let failed = 0;
+    for (const orderId of orderIds) {
+      const result = await requestJson('/api/orders', jsonInit('PATCH', { orderId, status: newStatus }));
+      if (result.ok) {
+        done.push(orderId);
+        sendOrderUpdateNotification({ id: orderId, status: newStatus });
+      } else {
+        failed += 1;
+      }
+    }
+    if (done.length > 0) {
+      setOrdersList((prev) => prev.map((o) => (done.includes(o.id) ? { ...o, status: newStatus } : o)));
+    }
+    addToast(
+      failed ? 'error' : 'success',
+      failed ? `${done.length} order(s) moved to ${newStatus}, ${failed} failed.` : `${done.length} order${done.length > 1 ? 's' : ''} moved to ${newStatus}.`
+    );
+  };
+
+  // Permanently delete orders (admin). Stock is restored server-side for orders that have not shipped.
+  const handleDeleteOrders = async (ids: string[]): Promise<number> => {
+    if (ids.length === 0) return 0;
+    const result = await requestJson<{ deleted: number; restocked: number; failed: string[] }>('/api/orders', jsonInit('DELETE', { ids }));
+    if (!result.ok) {
+      addToast('error', `Could not delete: ${result.error}`);
+      return 0;
+    }
+    const data = result.data;
+    const deleted = Number(data.deleted ?? 0);
+    const gone = new Set(ids);
+    setOrdersList((prev) => prev.filter((o) => !(gone.has(o.id) || gone.has((o as OrderRecord & { _id?: string })._id ?? ''))));
+    const failedCount = data.failed?.length ?? 0;
+    addToast(
+      failedCount ? 'error' : 'warning',
+      failedCount
+        ? `${deleted} order(s) deleted, ${failedCount} could not be deleted.`
+        : `${deleted} order${deleted === 1 ? '' : 's'} deleted${data.restocked ? ` · stock restored for ${data.restocked}` : ''}.`
+    );
+    return deleted;
   };
 
   // Update Order Payment Verification Status
@@ -690,8 +801,12 @@ function cleanReasonQueryParam() {
     handleSaveProduct,
     handleUpdateStock,
     handleDeleteProduct,
+    handleBulkDeleteProducts,
+    handleDuplicateProduct,
 
     handleUpdateOrderStatus,
+    handleBulkUpdateOrderStatus,
+    handleDeleteOrders,
     handleUpdatePaymentStatus,
     handleDirectOrderCreated,
 

@@ -72,7 +72,7 @@ export async function POST(req: Request) {
     const image = String(body.image || '').trim();
     if (!isUsableImage(image)) {
       return NextResponse.json(
-        { success: false, error: 'A hosted image URL is required — upload via the Cloudinary uploader, embedded (data:) images are not stored' },
+        { success: false, error: 'A hosted image URL is required — upload an image or paste an https URL; embedded (data:) images are not stored' },
         { status: 400 }
       );
     }

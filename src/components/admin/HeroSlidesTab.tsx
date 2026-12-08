@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { HeroSlideView } from '@/lib/heroSlides';
 import { ImageUploader } from '@/components/ui/ImageUploader';
+import { toAbsoluteUrl } from '@/lib/cloudinary';
+import { SmartImage } from '@/components/ui/SmartImage';
 
 const EMPTY_FORM = {
   tag: '',
@@ -87,7 +89,7 @@ export function HeroSlidesTab() {
       subtitle: slide.subtitle,
       ctaText: slide.ctaText,
       ctaLink: slide.ctaLink,
-      image: slide.image,
+      image: toAbsoluteUrl(slide.image),
       isActive: slide.isActive,
       sortOrder: String(slide.sortOrder)
     });
@@ -280,8 +282,7 @@ export function HeroSlidesTab() {
               {/* Thumbnail */}
               <div className="relative w-full sm:w-44 h-24 rounded-2xl overflow-hidden bg-stone-100 border border-stone-200/50 shrink-0">
                 {slide.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={slide.image} alt={slide.title} className="object-cover w-full h-full" />
+                  <SmartImage src={slide.image} alt={slide.title} fill sizes="176px" className="object-cover" />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center text-stone-400 gap-1">
                     <ImageIcon className="w-5 h-5" />
@@ -402,11 +403,12 @@ export function HeroSlidesTab() {
               {/* Live mini preview — same palette as the storefront hero */}
               <div className="relative h-28 rounded-2xl overflow-hidden bg-[#0D153A] border border-stone-200">
                 {formData.image && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <SmartImage
                     src={formData.image}
                     alt=""
-                    className="absolute inset-0 w-full h-full object-cover opacity-90"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 640px"
+                    className="object-cover opacity-90"
                   />
                 )}
                 <div className="absolute inset-0 bg-gradient-to-r from-[#0D153A] via-[#0D153A]/90 to-transparent" />
@@ -472,7 +474,7 @@ export function HeroSlidesTab() {
                     required
                     value={formData.image}
                     onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                    placeholder="/api/images/… or any image URL"
+                    placeholder="https://…"
                     className="flex-1 px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#A80C14]"
                   />
                   <ImageUploader
@@ -486,7 +488,7 @@ export function HeroSlidesTab() {
                   />
                 </div>
                 <p className="text-[10px] text-stone-400">
-                  Upload directly to the database or paste a URL — embedded (base64) images are not stored.
+                  Upload (auto-optimized to WebP) or paste a full URL. Recommended: landscape 1920×800 px. Must be a full https:// URL. Embedded (base64) images are not stored.
                 </p>
               </div>
 

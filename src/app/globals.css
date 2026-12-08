@@ -157,3 +157,33 @@
 .lp-divider::before { content: ""; height: 1px; flex: 1; background: linear-gradient(90deg, transparent, #c99a2e); }
 .lp-divider::after { content: ""; height: 1px; flex: 1; background: linear-gradient(270deg, transparent, #c99a2e); }
 .lp-divider svg { width: 18px; height: 18px; fill: #c99a2e; }
+
+/* ── Admin product form: one consistent look for every field inside the wizard ── */
+.pf-scope input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]),
+.pf-scope select,
+.pf-scope textarea {
+  border-radius: 0.75rem;
+  border: 1px solid #e7e5e4;
+  background-color: #ffffff;
+  color: #1c1917;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.pf-scope input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]):hover,
+.pf-scope select:hover,
+.pf-scope textarea:hover {
+  border-color: #d6d3d1;
+}
+.pf-scope input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]):focus,
+.pf-scope select:focus,
+.pf-scope textarea:focus {
+  outline: none;
+  border-color: #9b050b;
+  box-shadow: 0 0 0 3px rgba(155, 5, 11, 0.12);
+}
+.pf-scope input::placeholder,
+.pf-scope textarea::placeholder {
+  color: #a8a29e;
+}
+.pf-scope label {
+  color: #44403c;
+}

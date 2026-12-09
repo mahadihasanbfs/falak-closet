@@ -92,6 +92,11 @@ export function useProductSelection({
     if (initialColor && initialSize && exists(initialColor, initialSize) && (stockOf(initialColor, initialSize) ?? 1) > 0) {
       return { [keyOf(initialColor, initialSize)]: 1 };
     }
+    // 1b) The colour being shown has exactly one sellable size: pick it, so Buy now works at once.
+    if (initialColor && !initialSize) {
+      const open = sizesFor(initialColor).filter((sz) => exists(initialColor, sz) && (stockOf(initialColor, sz) ?? 1) > 0);
+      if (open.length === 1) return { [keyOf(initialColor, open[0])]: 1 };
+    }
     // 2) A product with exactly one sellable option needs no choosing.
     const combos: [string, string][] =
       variants.length > 0
@@ -170,7 +175,11 @@ export function useProductSelection({
     return m;
   }, [lines]);
 
+  /** True when every color/size combo is out of stock. */
+  const allSoldOut = colorsList.length > 0 && colorsList.every((c) => sizesFor(c.name).every((sz) => (stockOf(c.name, sz) ?? 1) <= 0));
+
   return {
+    allSoldOut,
     lines,
     totalQty,
     subtotal,

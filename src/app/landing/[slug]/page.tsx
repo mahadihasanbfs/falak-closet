@@ -4,6 +4,7 @@ import { Fraunces } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { getProductBySlugOrId } from '@/lib/products';
 import { formatCurrency } from '@/lib/utils';
+import { SITE_URL, productOgImage } from '@/lib/seo';
 import ProductSkeleton from '@/components/product/ProductSkeleton';
 import LandingPageClient from './LandingPageClient';
 
@@ -39,10 +40,7 @@ export async function generateMetadata({
     };
   }
 
-  const previewImage =
-    product.images?.[0] ||
-    'https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=1200&q=80';
-
+  const share = productOgImage(product);
   const sellingPrice = product.price || 0;
   const regularPrice =
     product.originalPrice && product.originalPrice > 0
@@ -67,22 +65,18 @@ export async function generateMetadata({
       absolute: pageTitle,
     },
     description,
+    // Ad landing pages repeat the product page: keep them out of search,
+    // but let them unfurl properly when shared.
+    robots: { index: false, follow: true },
     alternates: {
-      canonical: canonicalUrl,
+      canonical: `${SITE_URL}/product/${product.slug}`,
     },
     openGraph: {
       title: pageTitle,
       description,
       url: canonicalUrl,
       siteName: 'Falak Closet Modest Fashion',
-      images: [
-        {
-          url: previewImage,
-          width: 1200,
-          height: 630,
-          alt: product.name,
-        },
-      ],
+      images: [{ ...share, alt: product.name }],
       type: 'website',
       locale: 'en_US',
     },
@@ -90,7 +84,7 @@ export async function generateMetadata({
       card: 'summary_large_image',
       title: pageTitle,
       description,
-      images: [previewImage],
+      images: [share.url],
     },
     other: {
       'product:price:amount': String(effectivePrice),

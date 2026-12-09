@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isAdminAuthenticated } from '@/lib/session';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { PRODUCTS_TAG } from '@/lib/fetcher';
@@ -40,6 +41,9 @@ interface AdminReview {
 // product), sort (date|rating), dir, pill counts and moderation stats.
 export async function GET(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status') || 'all';
 
@@ -167,6 +171,9 @@ async function recomputeAggregates(productId: string) {
 // ─── PATCH /api/reviews — body { productId, reviewId, status } ──────────────
 export async function PATCH(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const body = await req.json();
     const productId = String(body?.productId ?? '').trim();
     const reviewId = String(body?.reviewId ?? '').trim();
@@ -211,6 +218,9 @@ export async function PATCH(req: Request) {
 // ─── DELETE /api/reviews?productId=...&reviewId=... ──────────────────────────
 export async function DELETE(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const productId = String(searchParams.get('productId') || '').trim();
     const reviewId = String(searchParams.get('reviewId') || '').trim();

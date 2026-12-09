@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/seo';
 import {
   Lock,
   ShieldCheck,
@@ -9,19 +10,13 @@ import {
   Mail,
 } from 'lucide-react';
 
-export const metadata: Metadata = {
-  title: 'Privacy Policy & Data Security | Falak Closet',
+export const metadata: Metadata = pageMetadata({
+  title: 'Privacy Policy',
   description:
-    'How Falak Closet protects customer data, order information, payment transactions, and user privacy.',
-  openGraph: {
-    title: 'Privacy Policy | Falak Closet Modest Fashion',
-    description:
-      'Our commitments to protecting your personal information and transaction security.',
-    url: 'https://falakcloset.com/privacy',
-    siteName: 'Falak Closet Modest Fashion',
-    type: 'website',
-  },
-};
+    'How Falak Closet collects, uses and protects your name, phone, address and order information, and the choices you have over your personal data.',
+  path: '/privacy',
+  cardTitle: 'Privacy Policy'
+});
 
 export default function PrivacyPolicyPage() {
   return (
@@ -29,7 +24,7 @@ export default function PrivacyPolicyPage() {
       {/* ── Page Header ── */}
       <div className="p-5 sm:p-8 bg-white rounded-2xl sm:rounded-3xl border border-stone-200 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="px-3 py-1 bg-[#FDF2F3] text-[#A80C14] border border-[#F8D2D5] text-[10px] font-extrabold rounded-full uppercase tracking-wider inline-flex items-center gap-1.5 shrink-0">
+          <span className="px-3 py-1 bg-[#FFF9EA] text-[#8A6510] border border-[#EBD9A0] text-[10px] font-extrabold rounded-full uppercase tracking-wider inline-flex items-center gap-1.5 shrink-0">
             <Lock className="w-3.5 h-3.5" /> 256-Bit Encryption
           </span>
           <span className="text-xs text-stone-400 font-mono">Last updated: August 2026</span>
@@ -65,7 +60,7 @@ export default function PrivacyPolicyPage() {
         </div>
 
         <div className="p-4 sm:p-5 bg-white rounded-2xl border border-stone-200 shadow-xs space-y-2">
-          <div className="w-9 h-9 rounded-xl bg-rose-50 text-[#A80C14] border border-rose-200 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-[#FFF9EA] text-[#8A6510] border border-[#EBD9A0] flex items-center justify-center">
             <Database className="w-4.5 h-4.5" />
           </div>
           <h3 className="font-bold text-sm text-stone-900">Strict Data Access</h3>
@@ -80,7 +75,7 @@ export default function PrivacyPolicyPage() {
         {/* Section 1 */}
         <section className="p-5 sm:p-7 bg-white rounded-2xl sm:rounded-3xl border border-stone-200 shadow-xs space-y-3">
           <h2 className="font-serif font-extrabold text-base sm:text-lg text-stone-900 flex items-center gap-2">
-            <Database className="w-5 h-5 text-[#A80C14] shrink-0" />
+            <Database className="w-5 h-5 text-[#8A6510] shrink-0" />
             <span>1. Information We Collect</span>
           </h2>
           <p>
@@ -88,19 +83,19 @@ export default function PrivacyPolicyPage() {
           </p>
           <ul className="space-y-2 text-stone-600">
             <li className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#A80C14] mt-2 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#2B2112] mt-2 shrink-0" />
               <span>
                 <strong>Fulfillment Details:</strong> Full name, delivery address, phone number, and email address for order confirmation and courier dispatch.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#A80C14] mt-2 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#2B2112] mt-2 shrink-0" />
               <span>
                 <strong>Transaction Reference Data:</strong> bKash sender phone numbers and Transaction IDs (TrxID) for manual payment verification. We do not store financial passwords or PINs.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#A80C14] mt-2 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#2B2112] mt-2 shrink-0" />
               <span>
                 <strong>Technical Usage Data:</strong> Anonymized IP addresses, device browser type, and site navigation activity to optimize page load speeds.
               </span>
@@ -111,7 +106,7 @@ export default function PrivacyPolicyPage() {
         {/* Section 2 */}
         <section className="p-5 sm:p-7 bg-white rounded-2xl sm:rounded-3xl border border-stone-200 shadow-xs space-y-3">
           <h2 className="font-serif font-extrabold text-base sm:text-lg text-stone-900 flex items-center gap-2">
-            <Eye className="w-5 h-5 text-[#A80C14] shrink-0" />
+            <Eye className="w-5 h-5 text-[#8A6510] shrink-0" />
             <span>2. How We Use Your Information</span>
           </h2>
           <p>
@@ -132,7 +127,7 @@ export default function PrivacyPolicyPage() {
         {/* Section 3 */}
         <section className="p-5 sm:p-7 bg-white rounded-2xl sm:rounded-3xl border border-stone-200 shadow-xs space-y-3">
           <h2 className="font-serif font-extrabold text-base sm:text-lg text-stone-900 flex items-center gap-2">
-            <Cookie className="w-5 h-5 text-[#A80C14] shrink-0" />
+            <Cookie className="w-5 h-5 text-[#8A6510] shrink-0" />
             <span>3. Cookies & Session Storage</span>
           </h2>
           <p>
@@ -171,7 +166,7 @@ export default function PrivacyPolicyPage() {
               href="mailto:privacy@falakcloset.com"
               className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto min-h-[44px] sm:min-h-0 px-4 py-2.5 sm:py-2 bg-white border border-stone-200 hover:bg-stone-100 text-stone-800 text-xs font-bold rounded-xl transition-colors shadow-2xs break-all"
             >
-              <Mail className="w-3.5 h-3.5 text-[#A80C14] shrink-0" /> Email Privacy Officer
+              <Mail className="w-3.5 h-3.5 text-[#8A6510] shrink-0" /> Email Privacy Officer
             </a>
           </div>
         </div>

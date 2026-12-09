@@ -41,10 +41,10 @@ export const DELIVERY_PRESETS = [
 ] as const;
 
 export const PAYMENTS: { id: PayMethod; label: string; stored: string; paid: boolean; deliveryOnly?: boolean; walkinOnly?: boolean }[] = [
+  { id: 'cod', label: 'Cash on Delivery', stored: 'Cash on Delivery (COD)', paid: false, deliveryOnly: true },
   { id: 'cash', label: 'Cash', stored: 'Admin POS Cash', paid: true },
   { id: 'bkash', label: 'bKash', stored: 'Bkash Direct Payment', paid: true },
-  { id: 'card', label: 'Card / Bank', stored: 'Card / Bank Transfer', paid: true },
-  { id: 'cod', label: 'Cash on Delivery', stored: 'Cash on Delivery (COD)', paid: false, deliveryOnly: true }
+  { id: 'card', label: 'Card / Bank', stored: 'Card / Bank Transfer', paid: true }
 ];
 
 export const lineKey = (productId: string, color: string, size: string) => `${productId}|${color}|${size}`;

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isAdminAuthenticated } from '@/lib/session';
-import { buildOrderData, generateOrderNumber, serializeOrder, OrderValidationError, adjustStockForOrderItems } from '@/lib/orders';
+import { buildOrderData, generateOrderNumber, serializeOrder, OrderValidationError, adjustStockForOrderItems, repriceItemsFromCatalog } from '@/lib/orders';
+import { getClientIp, isIpBlocked } from '@/lib/clientIp';
 import { evaluatePromotion } from '@/lib/promotions';
 import { getPathaoDeliveryFee, calculateOrderWeight } from '@/lib/shipping/pathao';
 import { getStoreSettingsSafe, getAnnouncementSafe } from '@/lib/siteSettings';
@@ -178,7 +179,19 @@ export async function GET(req: NextRequest) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+    const isAdmin = await isAdminAuthenticated();
+
+    // Server-observed IP only — the body value is attacker-controlled.
+    const clientIp = getClientIp(req);
+    if (!isAdmin && (await isIpBlocked(clientIp))) {
+      return NextResponse.json(
+        { success: false, error: 'Your IP address has been restricted. Please contact Falak Closet support.' },
+        { status: 403 }
+      );
+    }
+
     const data = buildOrderData(body);
+    data.userIp = clientIp || undefined;
     let warning: string | undefined = undefined;
 
     // Idempotency: a retry/double-submit reuses the same order number. Return the
@@ -201,7 +214,12 @@ export async function POST(req: Request) {
       }
     }
 
-    const subtotal = data.subtotal;
+    // Prices, subtotal and combo discount come from the catalog, never the browser.
+    const repriced = await repriceItemsFromCatalog(data.items as Parameters<typeof repriceItemsFromCatalog>[0]);
+    data.items = repriced.items;
+    data.subtotal = repriced.subtotal;
+    const subtotal = repriced.subtotal;
+    const comboDiscount = Math.min(subtotal, repriced.comboDiscount);
 
     const storeSettings = await getStoreSettingsSafe();
     const announcement = await getAnnouncementSafe();
@@ -257,28 +275,27 @@ export async function POST(req: Request) {
 
       if (!promotion) {
         warning = `Promo code "${cleanCode}" could not be applied: Code is invalid.`;
-        data.discount = 0;
+        data.discount = comboDiscount;
         data.promoCode = null;
-        data.total = Math.max(0, subtotal + shippingFee);
       } else {
         const evaluation = evaluatePromotion(promotion, subtotal);
         if (!evaluation.isValid) {
           warning = `Promo code "${cleanCode}" could not be applied: ${evaluation.error}`;
-          data.discount = 0;
+          data.discount = comboDiscount;
           data.promoCode = null;
-          data.total = Math.max(0, subtotal + shippingFee);
         } else {
-          // Overwrite client values with server-calculated ones
-          data.discount = evaluation.calculatedDiscount || 0;
+          data.discount = Math.min(subtotal, (evaluation.calculatedDiscount || 0) + comboDiscount);
           data.promoCode = promotion.code;
-          data.total = Math.max(0, subtotal - data.discount + shippingFee);
         }
       }
     } else {
-      data.discount = typeof body.discount === 'number' ? body.discount : 0;
+      // Only a signed-in admin (POS) may set a manual discount.
+      const manual = Number(body.discount);
+      data.discount =
+        isAdmin && Number.isFinite(manual) && manual >= 0 ? Math.min(subtotal, manual) : comboDiscount;
       data.promoCode = null;
-      data.total = Math.max(0, subtotal - (data.discount || 0) + shippingFee);
     }
+    data.total = Math.max(0, subtotal - (data.discount || 0) + shippingFee);
 
     let order;
     if (data.promoCode && !warning) {

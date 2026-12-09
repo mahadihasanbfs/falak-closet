@@ -59,9 +59,15 @@ export async function POST(req: Request) {
         );
       }
 
-      if (user.resetOtp && otp !== user.resetOtp) {
+      // An OTP MUST be pending and must match exactly. (Previously an empty
+      // stored OTP let anyone reset any account.) A wrong guess burns the OTP so
+      // the 6-digit code cannot be brute-forced; the user requests a new one.
+      if (!user.resetOtp || typeof otp !== 'string' || otp.trim() !== user.resetOtp) {
+        if (user.resetOtp) {
+          await prisma.user.update({ where: { id: user.id }, data: { resetOtp: '' } });
+        }
         return NextResponse.json(
-          { success: false, error: 'Invalid OTP code. Please try again.' },
+          { success: false, error: 'Invalid or expired OTP. Please request a new code.' },
           { status: 400 }
         );
       }

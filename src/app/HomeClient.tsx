@@ -1,19 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
-import { AlertTriangle, RefreshCw, X } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { HeroCarousel } from '@/components/home/HeroCarousel';
 import { CategoryFilterSlider } from '@/components/home/CategoryFilterSlider';
 import { NewArrivalSection } from '@/components/home/NewArrivalSection';
-import { TopRatedSection } from '@/components/home/TopRatedSection';
+import { ColorShopSection } from '@/components/home/ColorShopSection';
+import { AllDesignsSection } from '@/components/home/AllDesignsSection';
 // import { LatestProductsSection } from '@/components/home/LatestProductsSection';
-import { BestSellersSection } from '@/components/home/BestSellersSection';
 import type { HeroSlideView } from '@/lib/heroSlides';
 // import { PromotionBanner } from '@prisma/client';
 // import { ValuePropItem } from '@/lib/siteSettings';
 
-import { taxonomyMatches } from '@/lib/utils';
 
 /**
  * The interactive half of the home page — everything that needs `useCart` or
@@ -26,27 +25,19 @@ export default function HomeClient({
   heroSlides: HeroSlideView[];
 }) {
   const { products, isLoadingProducts, productsError, refreshProductsFromApi } = useCart();
-  const [selectedFilter, setSelectedFilter] = useState<{ type: string; val: string } | null>(null);
-
-  // Filter products dynamically when user clicks a category tag
-  const filteredProducts = selectedFilter
-    ? products.filter((p) => {
-      if (selectedFilter.type === 'occasion') return taxonomyMatches(p.occasion, selectedFilter.val);
-      if (selectedFilter.type === 'weather') return taxonomyMatches(p.weather, selectedFilter.val);
-      if (selectedFilter.type === 'material') return taxonomyMatches(p.material, selectedFilter.val);
-      if (selectedFilter.type === 'category') return taxonomyMatches(p.category, selectedFilter.val);
-      if (selectedFilter.type === 'subCategory') return taxonomyMatches(p.subCategory, selectedFilter.val);
-      return true;
-    })
-    : products;
-
-  const handleSelectFilter = (type: string, value: string) => {
-    if (selectedFilter?.type === type && selectedFilter?.val === value) {
-      setSelectedFilter(null);
-    } else {
-      setSelectedFilter({ type, val: value });
-    }
-  };
+  // Category / occasion cards open the shop page already filtered (see CategoryFilterSlider).
+  const newest = useMemo(
+    () => [...products].sort((a, b) => (new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0)).slice(0, 10),
+    [products]
+  );
+  // Best sellers skip anything already shown above, so the rows never repeat.
+  const bestSellers = useMemo(() => {
+    const used = new Set(newest.map((p) => p.id));
+    return products
+      .filter((p) => !used.has(p.id))
+      .sort((a, b) => Number(!!b.isBestSeller) - Number(!!a.isBestSeller) || (b.reviewCount ?? 0) - (a.reviewCount ?? 0))
+      .slice(0, 10);
+  }, [products, newest]);
 
   const isEmptyCatalog = products.length === 0;
   const isBusy = isLoadingProducts && isEmptyCatalog;
@@ -59,7 +50,7 @@ export default function HomeClient({
       <HeroCarousel slides={heroSlides} />
 
       {/* 2. Shop By Category / Occasion / Weather / Material Interactive Slider */}
-      <CategoryFilterSlider onSelectFilter={handleSelectFilter} activeFilter={selectedFilter} />
+      <CategoryFilterSlider />
 
       {/* Catalog read failed — the hero and promos still render, but say plainly
           that the product rows are missing rather than showing nothing. */}
@@ -75,26 +66,6 @@ export default function HomeClient({
               className="inline-flex min-h-[40px] items-center justify-center px-4 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold uppercase tracking-wider rounded-full transition-colors cursor-pointer gap-1.5 shrink-0 active:scale-95"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Try again
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Active Filter Indicator Banner */}
-      {selectedFilter && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-3 bg-[#FDF2F3] border border-[#F8D2D5] rounded-2xl px-4 py-2.5 text-xs text-stone-800">
-            <span className="min-w-0">
-              <span className="hidden sm:inline">Filtering by{' '}</span>
-              <strong className="capitalize">{selectedFilter.type}</strong>:{' '}
-              <span className="text-[#A80C14] font-bold">{selectedFilter.val}</span>
-              <span className="text-stone-500"> · {filteredProducts.length} found</span>
-            </span>
-            <button
-              onClick={() => setSelectedFilter(null)}
-              className="inline-flex shrink-0 items-center gap-1 min-h-[32px] px-3 rounded-full bg-[#A80C14] text-white font-bold text-[11px] hover:bg-[#8C0A10] transition-colors cursor-pointer active:scale-95"
-            >
-              <X className="w-3 h-3" /> Clear
             </button>
           </div>
         </div>
@@ -121,7 +92,7 @@ export default function HomeClient({
         </div>
       ) : isEmptyCatalog && !productsError ? (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="py-16 text-center bg-white rounded-3xl border border-[#F8D2D5] px-8 space-y-3 shadow-xs">
+          <div className="py-16 text-center bg-white rounded-3xl border border-[#EBD9A0] px-8 space-y-3 shadow-xs">
             <h2 className="text-base sm:text-lg font-bold text-stone-900">Our new collection is on its way</h2>
             <p className="text-xs text-stone-500 max-w-sm mx-auto leading-relaxed">
               No designs have been published yet. Follow us for the launch announcement.
@@ -130,17 +101,24 @@ export default function HomeClient({
         </div>
       ) : (
         <>
-          {/* 3. NEW ARRIVALS Section */}
-          <NewArrivalSection place="home" products={filteredProducts} />
+          <ColorShopSection products={products} />
 
-          {/* 4. TOP RATED Section */}
-          <TopRatedSection place="home" products={filteredProducts} />
+          <NewArrivalSection place="home" products={newest} />
 
-          {/* 5. BEST SELLERS Section */}
-          <BestSellersSection products={products} />
+          {bestSellers.length >= 4 && (
+            <div className="border-y border-[#EFE6CC] bg-[#FBF6E9] py-8 sm:py-12">
+              <NewArrivalSection
+                place="home"
+                products={bestSellers}
+                badge="Most loved"
+                title="Best sellers"
+                subtitle="The designs our customers order again and again"
+                href="/shop?sort=popular"
+              />
+            </div>
+          )}
 
-          {/* 6. LATEST PRODUCTS Section */}
-          {/* <LatestProductsSection products={filteredProducts} /> */}
+          <AllDesignsSection products={products} />
         </>
       )}
     </div>

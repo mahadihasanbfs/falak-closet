@@ -268,8 +268,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Enter a valid 11-digit mobile number (01XXXXXXXXX)' }, { status: 400 });
     }
 
-    const email = `${digits}@falakcloset.com`;
-    const found = await prisma.user.findFirst({ where: { OR: [{ phone: digits }, { email }] } });
+    const typedEmail = String(body?.email ?? '').trim().toLowerCase();
+    if (typedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typedEmail)) {
+      return NextResponse.json({ success: false, error: 'Enter a valid email address' }, { status: 400 });
+    }
+    const email = typedEmail || `${digits}@falakcloset.com`;
+    const found = await prisma.user.findFirst({ where: { OR: [{ phone: digits }, { email }, { email: `${digits}@falakcloset.com` }] } });
     const user = found
       ? found
       : await prisma.user.create({ data: { email, phone: digits, name, district, fullAddress: address } });

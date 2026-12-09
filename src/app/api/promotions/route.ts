@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isAdminAuthenticated } from '@/lib/session';
 import { Prisma, type DiscountType, type PromotionStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { DEFAULT_COUPONS } from '@/data/promotions';
@@ -39,6 +40,9 @@ function whereFor(id: unknown, code: unknown): Prisma.PromotionWhereUniqueInput 
 // plus pill counts and usage stats.
 export async function GET(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const list = async () => prisma.promotion.findMany({ orderBy: { createdAt: 'desc' } });
 

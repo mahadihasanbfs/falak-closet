@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { SmartImage } from '@/components/ui/SmartImage';
-import { ShoppingBag, Zap, Maximize2, XCircle, Plus, Minus, Trash2 } from 'lucide-react';
+import { ShoppingBag, Maximize2, Plus, Minus, Trash2 } from 'lucide-react';
 import { Product } from '@/data/products';
 import { formatCurrency } from '@/lib/utils';
 import { useCart } from '@/context/CartContext';
@@ -26,7 +26,6 @@ interface VariationCardProps {
   isSelected?: boolean;
   onSelect?: (item: VariationDisplayItem) => void;
   onAddToCart: (item: VariationDisplayItem) => void;
-  onBuyNow: (item: VariationDisplayItem) => void;
   onOpenZoom: (item: VariationDisplayItem) => void;
 }
 
@@ -36,7 +35,6 @@ export function VariationCard({
   isSelected,
   onSelect,
   onAddToCart,
-  onBuyNow,
   onOpenZoom,
 }: VariationCardProps) {
   const { cart, updateQuantity, removeFromCart } = useCart();
@@ -53,176 +51,111 @@ export function VariationCard({
 
   const cartQuantity = cartItem ? cartItem.quantity : 0;
 
+  const hasSize = Boolean(item.size) && !/free/i.test(item.size);
+  const manySizes = new Set((product.variations || []).filter((v) => !v.isHidden).map((v) => v.size)).size > 1;
+  const low = !isOut && item.stock <= 5;
+
   return (
     <div
       onClick={() => onSelect?.(item)}
-      className={`group bg-white rounded-2xl border transition-all duration-300 overflow-hidden flex flex-col justify-between cursor-pointer ${
+      className={`group flex cursor-pointer flex-col rounded-[6px] border bg-white p-1.5 transition-all duration-300 ${
         isSelected
-          ? 'border-[#A80C14] ring-2 ring-[#A80C14]/25 shadow-md -translate-y-0.5'
-          : 'border-stone-200/90 shadow-sm hover:shadow-xl hover:border-pink-300'
-      }`}
+          ? 'border-[#C99A2E] shadow-[0_14px_30px_-18px_rgba(43,33,18,0.55)]'
+          : 'border-[#E6D9AE] hover:border-[#C99A2E] hover:shadow-[0_14px_30px_-20px_rgba(43,33,18,0.5)]'
+      } ${isOut ? 'opacity-75' : ''}`}
     >
-      {/* Image Section */}
-      <div className="relative aspect-[4/5] bg-stone-100 overflow-hidden">
-        <SmartImage
-          src={item.imageUrl}
-          alt={`${product.name} - ${item.colorName}`}
-          fill
-          sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
-          className="object-cover group-hover:scale-105 transition-transform duration-500"
-        />
+      {/* Photo, framed */}
+      <div className="relative aspect-square overflow-hidden rounded-[3px] border border-[#E6D9AE] bg-[#FBF6E9] p-1.5">
+        <div className="relative h-full w-full overflow-hidden ring-1 ring-[#E0B04A]/40">
+          <SmartImage
+            src={item.imageUrl}
+            alt={`${product.name} - ${item.colorName}`}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        </div>
 
-        {/* Selected or Select Indicator Badge */}
-        {isSelected ? (
-          <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-full bg-[#A80C14] text-white text-[10px] font-bold shadow-sm flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+        {isSelected && (
+          <span className="absolute left-3 top-3 z-10 rounded-full bg-[#2B2112] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4DE9A]">
             Selected
           </span>
-        ) : (
-          <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-medium backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity">
-            Select
+        )}
+        {isOut && (
+          <span className="absolute left-3 top-3 z-10 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2B2112]">
+            Sold out
           </span>
         )}
 
-        {/* Zoom Modal Button */}
         <button
           onClick={(e) => {
             e.stopPropagation();
             onOpenZoom(item);
           }}
-          className="absolute top-2.5 right-2.5 p-1.5 bg-white/90 hover:bg-white text-stone-700 hover:text-stone-900 rounded-full shadow-md backdrop-blur-sm transition-all active:scale-90 opacity-90 group-hover:opacity-100 cursor-pointer z-10"
-          title="Zoom variation image"
+          className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[#2B2112] shadow-sm backdrop-blur-sm transition-transform active:scale-90"
+          title="Zoom"
           aria-label="Zoom variation image"
         >
-          <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <Maximize2 className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      {/* Content Section */}
-      <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between gap-2.5">
-        <div>
-          {/* Title & Color Swatch */}
-          <div className="flex items-center gap-1.5 mb-1">
-            {item.colorHex && (
-              <span
-                className="w-3 h-3 rounded-full border border-stone-300 shrink-0 shadow-2xs"
-                style={{ backgroundColor: item.colorHex }}
-                title={item.colorName}
-              />
-            )}
-            <h3 className={`font-semibold text-xs sm:text-sm line-clamp-1 transition-colors ${
-              isSelected ? 'text-[#A80C14]' : 'text-stone-900 group-hover:text-[#A80C14]'
-            }`}>
-              {item.colorName}
-              {item.size && item.size !== 'Free Size' ? ` (${item.size})` : ''}
-            </h3>
-          </div>
-
-          {/* Variation Short Details if present */}
-          {item.shortDetails && (
-            <p className="text-[11px] text-stone-500 line-clamp-1 mb-1 font-normal">
-              {item.shortDetails}
-            </p>
+      {/* Details */}
+      <div className="flex flex-1 flex-col px-1.5 pb-1 pt-3">
+        <h3 className={`flex items-center gap-2 font-serif text-[15px] font-semibold leading-tight ${isSelected ? 'text-[#8A6510]' : 'text-[#2B2112]'}`}>
+          {item.colorHex && (
+            <span className="h-3 w-3 shrink-0 rounded-full border border-black/15" style={{ backgroundColor: item.colorHex }} aria-hidden />
           )}
+          <span className="truncate">{item.colorName}</span>
+        </h3>
+        <p className="mt-1 flex items-baseline gap-2">
+          <span className="font-serif text-[17px] font-semibold text-[#8A6510]">{formatCurrency(item.price)}</span>
+          {hasSize && manySizes && <span className="truncate text-[11px] text-[#2B2112]/50">{item.size}</span>}
+        </p>
+        {low && <p className="mt-1.5 text-[11px] font-medium text-[#8A6510]">Only {item.stock} left</p>}
 
-          {/* Stock Status & Price Row */}
-          <div className="flex items-center justify-between gap-1 mt-1">
-            {!isOut ? (
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                In Stock
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200/60">
-                <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                Out of Stock
-              </span>
-            )}
-
-            <span className="font-bold text-stone-900 text-xs sm:text-sm shrink-0">
-              {formatCurrency(item.price)}
-            </span>
-          </div>
-        </div>
-
-        {/* Action Buttons & Quantity Controller */}
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="pt-2 mt-2 border-t border-stone-100 flex items-center justify-between gap-1.5"
-        >
+        <div onClick={(e) => e.stopPropagation()} className="mt-3">
           {cartQuantity > 0 ? (
-            /* Full-width Quantity Controller (when item is in cart — hides Buy Now) */
-            <div className="w-full flex items-center justify-between bg-[#FDF2F3] border border-[#F8D2D5] rounded-full px-2 py-1 shadow-2xs">
+            <div className="flex h-10 items-center justify-between rounded-full border border-[#E0B04A]/70 bg-[#FBF3DF] px-1.5">
               <button
                 type="button"
                 onClick={() => {
-                  if (cartQuantity <= 1) {
-                    removeFromCart(product.id, item.colorName, item.size);
-                  } else {
-                    updateQuantity(product.id, item.colorName, item.size, cartQuantity - 1);
-                  }
+                  if (cartQuantity <= 1) removeFromCart(product.id, item.colorName, item.size);
+                  else updateQuantity(product.id, item.colorName, item.size, cartQuantity - 1);
                 }}
-                className="w-6 h-6 rounded-full bg-white text-[#A80C14] hover:bg-[#A80C14] hover:text-white flex items-center justify-center transition-all cursor-pointer active:scale-90 shadow-2xs"
-                title={cartQuantity === 1 ? 'Remove from cart' : 'Decrease quantity'}
-                aria-label="Decrease quantity"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#2B2112] transition-colors hover:bg-[#2B2112] hover:text-[#F4DE9A] active:scale-90"
+                aria-label={cartQuantity === 1 ? 'Remove from cart' : 'Decrease quantity'}
               >
-                {cartQuantity === 1 ? (
-                  <Trash2 className="w-3 h-3" />
-                ) : (
-                  <Minus className="w-3 h-3" />
-                )}
+                {cartQuantity === 1 ? <Trash2 className="h-3.5 w-3.5" /> : <Minus className="h-3.5 w-3.5" />}
               </button>
-
-              <span className="px-2 text-xs font-extrabold text-[#A80C14] font-mono min-w-[20px] text-center">
-                {cartQuantity}
-              </span>
-
+              <span className="font-serif text-[16px] font-semibold tabular-nums text-[#2B2112]">{cartQuantity}</span>
               <button
                 type="button"
                 onClick={() => {
-                  if (cartQuantity < item.stock) {
-                    updateQuantity(product.id, item.colorName, item.size, cartQuantity + 1);
-                  }
+                  if (cartQuantity < item.stock) updateQuantity(product.id, item.colorName, item.size, cartQuantity + 1);
                 }}
                 disabled={cartQuantity >= item.stock}
-                className="w-6 h-6 rounded-full bg-white text-[#A80C14] hover:bg-[#A80C14] hover:text-white disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-[#A80C14] flex items-center justify-center transition-all cursor-pointer active:scale-90 shadow-2xs"
-                title="Increase quantity"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2B2112] text-[#F4DE9A] transition-colors active:scale-90 disabled:opacity-40"
                 aria-label="Increase quantity"
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : (
-            /* Standard Add to Cart + Buy Now buttons (when item is NOT in cart) */
-            <>
-              <button
-                type="button"
-                onClick={() => onAddToCart(item)}
-                disabled={isOut}
-                className={`p-2 rounded-full transition-all duration-300 shadow-xs cursor-pointer active:scale-95 flex-shrink-0 ${isOut
-                    ? 'bg-stone-100 text-stone-400 border border-stone-200 cursor-not-allowed'
-                    : 'bg-[#FDF2F3] border border-[#F8D2D5] hover:bg-[#A80C14] text-[#A80C14] hover:text-white'
-                  }`}
-                aria-label="Add to cart"
-                title="Add to cart"
-              >
-                <ShoppingBag className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onBuyNow(item)}
-                disabled={isOut}
-                className={`flex-1 flex justify-center items-center gap-1 px-2.5 py-1.5 rounded-full text-[10px] sm:text-xs font-bold shadow-xs transition-all duration-200 active:scale-95 cursor-pointer ${isOut
-                    ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                    : 'bg-[#A80C14] hover:bg-[#8C0A10] text-white'
-                  }`}
-                aria-label="Buy Now"
-              >
-                <Zap className="w-3.5 h-3.5 fill-white" />
-                <span>Buy Now</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => onAddToCart(item)}
+              disabled={isOut}
+              className={`flex h-10 w-full items-center justify-center gap-2 rounded-full text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors active:scale-[0.98] ${
+                isOut
+                  ? 'cursor-not-allowed bg-[#EFE9DA] text-[#2B2112]/40'
+                  : 'cursor-pointer bg-[#2B2112] text-[#F4DE9A] hover:bg-[#3F3016]'
+              }`}
+              aria-label="Add to cart"
+            >
+              <ShoppingBag className="h-4 w-4" strokeWidth={1.75} />
+              {isOut ? 'Sold out' : 'Add to cart'}
+            </button>
           )}
         </div>
       </div>

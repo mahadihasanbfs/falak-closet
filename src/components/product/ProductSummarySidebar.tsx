@@ -12,6 +12,8 @@ interface ProductSummarySidebarProps {
   ratingValue?: number;
   reviewsCount?: number;
   onJumpToReviews?: () => void;
+  /** Rendered right under the price/offers (the phone quick-buy). */
+  children?: React.ReactNode;
 }
 
 // Fallback color hex mapping for common modest fashion color names
@@ -102,6 +104,7 @@ export function ProductSummarySidebar({
   ratingValue,
   reviewsCount,
   onJumpToReviews,
+  children,
 }: ProductSummarySidebarProps) {
   const [isColorsExpanded, setIsColorsExpanded] = useState(false);
 
@@ -153,7 +156,7 @@ export function ProductSummarySidebar({
     <div className="space-y-2">
       {/* Header: PRODUCT DETAILS eyebrow & Code Badge */}
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs sm:text-sm font-bold tracking-wider text-red-600 uppercase">
+        <span className="text-xs sm:text-sm font-bold tracking-wider text-[#8A6510] uppercase">
           PRODUCT DETAILS
         </span>
         {product.code && (
@@ -164,7 +167,7 @@ export function ProductSummarySidebar({
       </div>
 
       {/* Product Title */}
-      <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-stone-900 tracking-tight leading-tight">
+      <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#2B2112] tracking-tight leading-tight">
         {product.name}
       </h1>
 
@@ -193,7 +196,7 @@ export function ProductSummarySidebar({
         <span className="text-xs font-bold text-stone-800 font-mono">
           {rating.toFixed(1)} / 5.0
         </span>
-        <span className="text-xs text-stone-500 font-medium group-hover/rating:text-pink-600 underline-offset-2 group-hover/rating:underline transition-colors">
+        <span className="text-xs text-stone-500 font-medium group-hover/rating:text-[#8A6510] underline-offset-2 group-hover/rating:underline transition-colors">
           ({count} review{count === 1 ? '' : 's'})
         </span>
       </button>
@@ -208,7 +211,7 @@ export function ProductSummarySidebar({
             <span className="text-base sm:text-lg text-stone-400 line-through font-medium">
               {formatCurrency(product.originalPrice)}
             </span>
-            <span className="bg-[#A80C14]/10 text-[#A80C14] text-xs font-black px-2.5 py-0.5 rounded-md">
+            <span className="bg-[#E0B04A]/10 text-[#8A6510] text-xs font-black px-2.5 py-0.5 rounded-md">
               SAVE {discountPercent}%
             </span>
           </div>
@@ -236,14 +239,16 @@ export function ProductSummarySidebar({
             .map((tier, idx) => (
               <div
                 key={idx}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDF2F3] border border-[#F8D2D5] text-[#A80C14] text-xs font-bold shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFF9EA] border border-[#EBD9A0] text-[#8A6510] text-xs font-bold shadow-2xs"
               >
-                <Gift className="w-3.5 h-3.5 text-[#A80C14] shrink-0" />
+                <Gift className="w-3.5 h-3.5 text-[#8A6510] shrink-0" />
                 <span>{toBengaliNumber(tier.minQuantity)}টি কিনলে {toBengaliNumber(tier.discountAmount)}৳ ছাড়!</span>
               </div>
             ))}
         </div>
       )}
+
+      {children}
 
       {/* SUMMARY Section */}
       <div className="pt-4 border-t border-stone-200/80 space-y-5">
@@ -252,7 +257,7 @@ export function ProductSummarySidebar({
         </h2>
 
         {/* Colors Row with Dynamic Color Badges */}
-        <div className="flex flex-col sm:flex-row items-start gap-2 sm:gap-4">
+        <div className="hidden items-start gap-2 sm:gap-4">
           <span className="text-xs sm:text-sm font-semibold text-stone-600 w-24 shrink-0 pt-1">
             Colors
           </span>
@@ -282,7 +287,7 @@ export function ProductSummarySidebar({
               <button
                 type="button"
                 onClick={() => setIsColorsExpanded((prev) => !prev)}
-                className="bg-[#FDF2F3] border border-[#F8D2D5] text-[#A80C14] hover:bg-[#A80C14] hover:text-white px-3.5 py-1 rounded-full text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-2xs"
+                className="bg-[#FFF9EA] border border-[#EBD9A0] text-[#8A6510] hover:bg-[#2B2112] hover:text-white px-3.5 py-1 rounded-full text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-2xs"
               >
                 {isColorsExpanded ? 'Show less' : `Show more (+${colors.length - 12})`}
               </button>
@@ -297,7 +302,7 @@ export function ProductSummarySidebar({
               Material
             </span>
             <div className="flex flex-wrap gap-2 flex-1">
-              <span className="bg-[#FDF2F3] border border-[#F8D2D5] text-[#A80C14] px-3.5 py-1 rounded-full text-xs font-bold cursor-default shadow-2xs">
+              <span className="bg-[#FFF9EA] border border-[#EBD9A0] text-[#8A6510] px-3.5 py-1 rounded-full text-xs font-bold cursor-default shadow-2xs">
                 {product.material}
               </span>
             </div>
@@ -305,7 +310,7 @@ export function ProductSummarySidebar({
         )}
 
         {/* Size Row */}
-        <div className="flex flex-col sm:flex-row items-start gap-2 sm:gap-4">
+        <div className="hidden items-start gap-2 sm:gap-4">
           <span className="text-xs sm:text-sm font-semibold text-stone-600 w-24 shrink-0 pt-1">
             Size
           </span>
@@ -313,7 +318,7 @@ export function ProductSummarySidebar({
             {sizes.map((sz) => (
               <span
                 key={sz}
-                className="bg-[#FDF2F3] border border-[#F8D2D5] text-[#A80C14] px-3.5 py-1 rounded-full text-xs font-bold cursor-default shadow-2xs"
+                className="bg-[#FFF9EA] border border-[#EBD9A0] text-[#8A6510] px-3.5 py-1 rounded-full text-xs font-bold cursor-default shadow-2xs"
               >
                 {sz}
               </span>
@@ -331,7 +336,7 @@ export function ProductSummarySidebar({
               {usages.map((u) => (
                 <span
                   key={u}
-                  className="bg-[#FDF2F3] border border-[#F8D2D5] text-[#A80C14] px-3.5 py-1 rounded-full text-xs font-bold cursor-default shadow-2xs"
+                  className="bg-[#FFF9EA] border border-[#EBD9A0] text-[#8A6510] px-3.5 py-1 rounded-full text-xs font-bold cursor-default shadow-2xs"
                 >
                   {u}
                 </span>

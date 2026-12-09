@@ -38,7 +38,7 @@ export function Logo({
       <img
         src={imgError ? '/apple-touch-icon.png' : logoSrc}
         alt="Falak Closet Logo"
-        className={`${currentHeight}  rounded-md w-auto object-contain transition-transform duration-300 group-hover:scale-105`}
+        className={`${currentHeight}  rounded-lg w-auto object-contain transition-transform duration-300 group-hover:scale-105`}
         onError={() => setImgError(true)}
       />
     </div>
@@ -48,7 +48,7 @@ export function Logo({
     return (
       <Link
         href={href}
-        className={`inline-flex items-center gap-2 px-3 py-1.5 bg-[#FFFBF0] border border-[#F2C76E]/60 rounded-2xl shadow-xs ${className}`}
+        className={`inline-flex items-center gap-2 px-3 py-1.5 bg-[#FFF9EA] border border-[#E0B04A]/60 rounded-2xl shadow-xs ${className}`}
       >
         {logoImage}
       </Link>
@@ -57,7 +57,12 @@ export function Logo({
 
   return (
     <Link href={href} className={`group inline-flex items-center cursor-pointer ${className}`}>
-      {logoImage} <span className='mx-2 font-bold text-[#a80d15]'>Falak Closet</span>
+      {logoImage}
+      <span className="ml-3.5 mr-1 h-8 w-px bg-[#E0B04A]" aria-hidden />
+      <span className="ml-3.5 flex flex-col font-serif leading-none text-[#2B2112]">
+        <span className="text-[20px] sm:text-[23px] font-semibold uppercase tracking-[0.2em]">Falak</span>
+        <span className="mt-1 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.5em] text-[#9A7416]">Closet</span>
+      </span>
     </Link>
   );
 }

@@ -60,8 +60,8 @@ export default function AccountClient({ initialUser }: AccountClientProps) {
                 onClick={() => setActiveTab(tab)}
                 className={`flex items-center justify-center gap-1.5 min-h-[40px] px-2 rounded-full transition-all cursor-pointer text-center text-xs font-bold ${
                   activeTab === tab
-                    ? 'bg-[#A80C14] text-white shadow-md shadow-[#A80C14]/25'
-                    : 'text-stone-500 hover:text-[#A80C14] hover:bg-[#FDF2F3]'
+                    ? 'bg-[#2B2112] text-white shadow-md shadow-[#2B2112]/25'
+                    : 'text-stone-500 hover:text-[#8A6510] hover:bg-[#FFF9EA]'
                 }`}
               >
                 {tab === 'orders' && (

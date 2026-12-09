@@ -120,7 +120,7 @@ export function SearchAutocomplete() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search colors (emerald, crimson, black, gold), abayas, hijabs..."
+          placeholder="Search hijabs by colour (black, rose, olive, gold)..."
           aria-label="Search products"
           className="w-full pl-9 pr-8 py-2 bg-stone-100 dark:bg-stone-800/80 border border-stone-300/60 dark:border-stone-700 rounded-full text-xs sm:text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all"
         />

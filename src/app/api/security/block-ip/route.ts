@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isAdminAuthenticated } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 
 function errorMessage(err: unknown) {
@@ -10,6 +11,9 @@ function errorMessage(err: unknown) {
 // admin view: query (ip/reason), sort (ip|reason|blockedAt), dir + stats.
 export async function GET(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const blockedIps = await prisma.blockedIp.findMany({ orderBy: { createdAt: 'desc' } });
 
@@ -72,6 +76,9 @@ export async function GET(req: Request) {
 // ─── POST /api/security/block-ip ─────────────────────────────────────────────
 export async function POST(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const { ip, reason, blockedBy } = await req.json();
     const cleanIp = String(ip ?? '').trim();
 
@@ -101,6 +108,9 @@ export async function POST(req: Request) {
 // ─── DELETE /api/security/block-ip?ip=... ────────────────────────────────────
 export async function DELETE(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const ip = String(searchParams.get('ip') ?? '').trim();
 

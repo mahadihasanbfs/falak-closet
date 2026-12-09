@@ -152,11 +152,11 @@ export function CartDrawer() {
                     {quantityFreeDelivery ? (
                       quantityFreeDelivery.isAnnouncementOffer ? (
                         <span>
-                          Buy <strong className="text-[#A80C14] dark:text-[#F87171]">{Math.max(1, quantityFreeDelivery.requiredQty - quantityFreeDelivery.currentQty)}</strong> more {quantityFreeDelivery.categoryName || 'Hijab'}s for <strong className="text-emerald-600 dark:text-emerald-400 font-bold">FREE Delivery!</strong>
+                          Buy <strong className="text-[#8A6510] dark:text-[#F87171]">{Math.max(1, quantityFreeDelivery.requiredQty - quantityFreeDelivery.currentQty)}</strong> more {quantityFreeDelivery.categoryName || 'Hijab'}s for <strong className="text-emerald-600 dark:text-emerald-400 font-bold">FREE Delivery!</strong>
                         </span>
                       ) : (
                         <span>
-                          Buy <strong className="text-[#A80C14]">{quantityFreeDelivery.requiredQty - quantityFreeDelivery.currentQty}</strong> more of <strong className="text-stone-900 dark:text-stone-100">&quot;{quantityFreeDelivery.productName}&quot;</strong> for FREE Delivery!
+                          Buy <strong className="text-[#8A6510]">{quantityFreeDelivery.requiredQty - quantityFreeDelivery.currentQty}</strong> more of <strong className="text-stone-900 dark:text-stone-100">&quot;{quantityFreeDelivery.productName}&quot;</strong> for FREE Delivery!
                         </span>
                       )
                     ) : (

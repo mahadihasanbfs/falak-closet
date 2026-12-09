@@ -94,7 +94,7 @@ export function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-[#0D153A]/25 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-[#2B2112]/25 backdrop-blur-md animate-in fade-in duration-200">
       <div className="bg-white/80 backdrop-blur-xl border border-white/30 rounded-3xl p-6 shadow-2xl max-w-sm w-full max-h-[90vh] flex flex-col relative animate-in zoom-in-95 duration-200 text-center overflow-hidden">
         <button
           type="button"
@@ -106,7 +106,7 @@ export function AuthModal({
         </button>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="w-12 h-12 rounded-full bg-[#FDF2F3] text-[#A80C14] flex items-center justify-center mx-auto mb-4 border border-[#F8D2D5]">
+          <div className="w-12 h-12 rounded-full bg-[#FFF9EA] text-[#8A6510] flex items-center justify-center mx-auto mb-4 border border-[#EBD9A0]">
             <Heart className="w-6 h-6 fill-current" />
           </div>
 
@@ -128,7 +128,7 @@ export function AuthModal({
                 value={authEmail}
                 onChange={(e) => setAuthEmail(e.target.value)}
                 placeholder="name@email.com"
-                className="w-full text-xs px-3.5 py-2.5 bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#A80C14]/20 focus:border-[#A80C14]"
+                className="w-full text-xs px-3.5 py-2.5 bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C99A2E]/20 focus:border-[#C99A2E]"
               />
             </div>
 
@@ -142,7 +142,7 @@ export function AuthModal({
                 value={authPassword}
                 onChange={(e) => setAuthPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full text-xs px-3.5 py-2.5 bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#A80C14]/20 focus:border-[#A80C14]"
+                className="w-full text-xs px-3.5 py-2.5 bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C99A2E]/20 focus:border-[#C99A2E]"
               />
             </div>
 
@@ -155,7 +155,7 @@ export function AuthModal({
             <button
               type="submit"
               disabled={isSubmittingAuth}
-              className="w-full py-2.5 bg-[#A80C14] hover:bg-[#8C0A10] text-white font-bold text-xs rounded-xl shadow-md transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer mt-2"
+              className="w-full py-2.5 bg-[#2B2112] hover:bg-[#3F3016] text-white font-bold text-xs rounded-xl shadow-md transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer mt-2"
             >
               {isSubmittingAuth ? 'Signing in...' : 'Sign In'}
             </button>
@@ -165,7 +165,7 @@ export function AuthModal({
             <Link
               href="/account?type=register"
               onClick={handleClose}
-              className="text-[11px] font-bold text-[#A80C14] hover:underline"
+              className="text-[11px] font-bold text-[#8A6510] hover:underline"
             >
               Don&apos;t have an account? Sign Up
             </Link>

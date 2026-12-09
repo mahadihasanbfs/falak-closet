@@ -18,7 +18,10 @@ export function VariantSheet({
   onAdd: (color: string, size: string) => void;
   onClose: () => void;
 }) {
-  const options = buildOptions(product);
+  const options = React.useMemo(() => {
+    const soldOut = (o: ReturnType<typeof buildOptions>[number]) => o.sizes.every((s) => s.stock !== undefined && s.stock <= 0);
+    return [...buildOptions(product)].sort((x, y) => Number(soldOut(x)) - Number(soldOut(y)));
+  }, [product]);
   const [color, setColor] = useState(options[0]?.color ?? '');
   const active = options.find((o) => o.color === color) ?? options[0];
   const colorTotal = (c: string) => active && options.find((o) => o.color === c)?.sizes.reduce((s, z) => s + qtyOf(c, z.size), 0);
@@ -48,6 +51,7 @@ export function VariantSheet({
                     <button key={o.color} onClick={() => setColor(o.color)} aria-pressed={on} className={`inline-flex h-11 items-center gap-2 rounded-full border pl-2.5 pr-4 text-sm font-semibold cursor-pointer ${on ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-800 hover:border-stone-900'}`}>
                       <span className="h-6 w-6 rounded-full border border-black/10" style={{ backgroundColor: o.hex }} />
                       {o.color}
+                      {o.sizes.every((s) => s.stock !== undefined && s.stock <= 0) && <span className="text-[11px] font-medium opacity-60">Sold out</span>}
                       {n > 0 && <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold ${on ? 'bg-white text-stone-900' : 'bg-[#9B050B] text-white'}`}>{n}</span>}
                     </button>
                   );

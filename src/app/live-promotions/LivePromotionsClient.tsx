@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Flame, Clock, Copy, Check } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Copy, Check, Tag } from 'lucide-react';
 import { ProductCard } from '@/components/product/ProductCard';
 import { PromotionBanner } from '@/lib/promotionBanners';
 import { Product } from '@/data/products';
@@ -12,42 +13,33 @@ interface CountdownTimerProps {
 }
 
 function CountdownTimer({ saleEndsAt }: CountdownTimerProps) {
-  const [timeLeft, setTimeLeft] = useState({ hours: 0, minutes: 0, seconds: 0 });
-  const [mounted, setMounted] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-    const target = new Date(saleEndsAt).getTime();
-
-    const updateTimer = () => {
-      const diff = Math.max(0, target - Date.now());
-      const hours = Math.floor(diff / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-      setTimeLeft({ hours, minutes, seconds });
-    };
-
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
-
+    const tick = () => setNow(Date.now());
+    tick();
+    const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [saleEndsAt]);
+  }, []);
 
-  if (!mounted) {
-    return (
-      <div className="flex items-center gap-1.5 font-mono text-[#A80C14] font-extrabold text-sm bg-[#FDF2F3] px-3 py-1.5 rounded-full border border-[#F8D2D5] shadow-xs">
-        <Clock className="w-4 h-4" />
-        <span>00h : 00m : 00s</span>
-      </div>
-    );
-  }
+  const diff = now === null ? 0 : Math.max(0, new Date(saleEndsAt).getTime() - now);
+  const parts = [
+    { label: 'Hours', value: Math.floor(diff / 3600000) },
+    { label: 'Min', value: Math.floor((diff % 3600000) / 60000) },
+    { label: 'Sec', value: Math.floor((diff % 60000) / 1000) }
+  ];
 
   return (
-    <div className="flex items-center gap-1.5 font-mono text-[#A80C14] font-extrabold text-sm bg-[#FDF2F3] px-3 py-1.5 rounded-full border border-[#F8D2D5] shadow-xs animate-pulse">
-      <Clock className="w-4 h-4" />
-      <span>
-        {String(timeLeft.hours).padStart(2, '0')}h : {String(timeLeft.minutes).padStart(2, '0')}m : {String(timeLeft.seconds).padStart(2, '0')}s
-      </span>
+    <div className="flex items-center gap-2" aria-label="Time left">
+      {parts.map((p, i) => (
+        <React.Fragment key={p.label}>
+          <div className="flex min-w-[56px] flex-col items-center rounded-xl bg-[#2B2112] px-3 py-2">
+            <span className="font-serif text-[22px] font-semibold leading-none tabular-nums text-[#F4DE9A]">{String(p.value).padStart(2, '0')}</span>
+            <span className="mt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#FBF6E9]/60">{p.label}</span>
+          </div>
+          {i < parts.length - 1 && <span className="font-serif text-xl text-[#C99A2E]">:</span>}
+        </React.Fragment>
+      ))}
     </div>
   );
 }
@@ -86,99 +78,89 @@ export default function LivePromotionsClient({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-10 pb-28 lg:pb-12 text-stone-900">
-      <div className="text-center max-w-xl mx-auto space-y-3">
-        <span className="px-3.5 py-1 bg-[#FDF2F3] text-[#A80C14] border border-[#F8D2D5] text-xs font-bold rounded-full uppercase tracking-wider inline-flex items-center gap-1.5">
-          <Flame className="w-4 h-4 fill-[#A80C14]" /> Special Discounts & Vouchers
-        </span>
-        <h1 className="font-sans text-3xl sm:text-4xl font-extrabold text-stone-900">
-          Live Seasonal Offers & Flash Deals
+    <div className="mx-auto max-w-7xl px-4 pb-28 pt-8 text-[#2B2112] sm:px-6 sm:pt-12 lg:px-8 lg:pb-16">
+      <header className="mx-auto max-w-2xl text-center">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#8A6510]">Offers</p>
+        <h1 className="mt-3 font-serif text-[34px] leading-[1.1] sm:text-5xl">
+          Live offers &amp; <em className="text-[#8A6510]">promo codes</em>
         </h1>
-        <p className="text-xs sm:text-sm text-stone-500">
-          Apply promotional codes at checkout for instant savings across Bangladesh.
+        <p className="mt-4 text-[15px] leading-relaxed text-[#2B2112]/65">
+          Copy a code, then paste it in your cart to save on your hijabs. Pay when it arrives.
         </p>
-      </div>
+        <div className="mt-6 flex items-center justify-center gap-3 text-[#C99A2E]" aria-hidden>
+          <span className="h-px w-14 bg-[#E0B04A]/60" />
+          <span className="text-[10px]">✦</span>
+          <span className="h-px w-14 bg-[#E0B04A]/60" />
+        </div>
+      </header>
 
       {banners.length === 0 ? (
-        <div className="py-16 text-center bg-white rounded-3xl border border-[#F8D2D5] shadow-xs max-w-xl mx-auto space-y-3">
-          <Flame className="w-10 h-10 mx-auto text-[#A80C14] fill-[#A80C14]/20 animate-pulse" />
-          <h3 className="font-bold text-lg text-stone-900">No live offers right now</h3>
-          <p className="text-xs text-stone-500 max-w-md mx-auto">
-            We are preparing new discount vouchers and flash deals. Check back soon for exclusive modest fashion collections!
-          </p>
+        <div className="mx-auto mt-12 max-w-md rounded-3xl border border-dashed border-[#E0B04A]/60 bg-[#FFFDF8] px-6 py-14 text-center">
+          <Tag className="mx-auto h-8 w-8 text-[#C99A2E]" strokeWidth={1.4} />
+          <h3 className="mt-4 font-serif text-xl">No live offers right now</h3>
+          <p className="mt-2 text-sm text-[#2B2112]/60">New codes are on the way. Check back soon.</p>
+          <Link href="/shop" className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-[#2B2112] px-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F4DE9A]">
+            Shop hijabs <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="mt-10 grid grid-cols-1 gap-5 sm:mt-12 md:grid-cols-2 lg:grid-cols-3">
           {banners.map((promo) => (
-            <div
-              key={promo.id}
-              className="p-6 bg-white rounded-3xl border border-[#F8D2D5] shadow-xs space-y-4 flex flex-col justify-between hover:border-[#A80C14]/30 transition-all duration-300"
-            >
-              <div className="space-y-3">
-                {promo.bannerImage && (
-                  <div className="relative w-full h-40 rounded-2xl overflow-hidden bg-stone-100">
-                    <SmartImage
-                      src={promo.bannerImage}
-                      alt={promo.title}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 400px"
-                      className="object-cover hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
-                )}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-1 bg-[#FDF2F3] text-[#A80C14] border border-[#F8D2D5] text-[10px] font-extrabold rounded-lg uppercase">
-                      {promo.discountBadge}
-                    </span>
-                    {promo.minSpend !== null && (
-                      <span className="text-[10px] text-stone-400 font-mono">
-                        Min. ৳{promo.minSpend.toLocaleString()}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="font-bold text-base text-stone-900 leading-tight">{promo.title}</h3>
-                  <p className="text-xs text-stone-500 leading-relaxed">{promo.subtitle}</p>
-                </div>
-              </div>
-
-              {promo.code && (
-                <div className="pt-4 border-t border-[#F8D2D5] flex items-center justify-between gap-2">
-                  <div className="px-3.5 py-2 bg-stone-50 border border-stone-200 rounded-2xl font-mono font-extrabold text-stone-900 text-xs tracking-wider uppercase">
-                    {promo.code}
-                  </div>
-                  <button
-                    onClick={() => handleCopyCode(promo.code!)}
-                    className="px-4 py-2 bg-[#A80C14] hover:bg-[#8C0A10] text-white text-xs font-bold rounded-2xl transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
-                  >
-                    {copiedCode === promo.code ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                    <span>{copiedCode === promo.code ? 'Copied' : 'Copy'}</span>
-                  </button>
+            <article key={promo.id} className="flex flex-col overflow-hidden rounded-[20px] border border-[#E0B04A]/45 bg-[#FFFDF8] shadow-[0_20px_44px_-32px_rgba(43,33,18,0.5)]">
+              {promo.bannerImage && (
+                <div className="relative h-44 w-full overflow-hidden bg-[#F3ECDA]">
+                  <SmartImage src={promo.bannerImage} alt={promo.title} fill sizes="(max-width: 768px) 100vw, 400px" className="object-cover" />
                 </div>
               )}
-            </div>
+              <div className="flex flex-1 flex-col p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="rounded-full bg-[#2B2112] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#F4DE9A]">
+                    {promo.discountBadge}
+                  </span>
+                  {promo.minSpend !== null && promo.minSpend > 0 && (
+                    <span className="text-[12px] text-[#2B2112]/55">Min. ৳{promo.minSpend.toLocaleString()}</span>
+                  )}
+                </div>
+                <h3 className="mt-4 font-serif text-[21px] leading-snug">{promo.title}</h3>
+                {promo.subtitle && <p className="mt-1.5 text-[14px] leading-relaxed text-[#2B2112]/65">{promo.subtitle}</p>}
+
+                {promo.code && (
+                  <div className="mt-auto pt-6">
+                    <div className="flex items-stretch overflow-hidden rounded-xl border border-dashed border-[#C99A2E] bg-[#FBF3DF]">
+                      <span className="flex flex-1 items-center px-4 font-mono text-[15px] font-semibold uppercase tracking-[0.14em]">{promo.code}</span>
+                      <button
+                        onClick={() => handleCopyCode(promo.code!)}
+                        className="flex items-center gap-1.5 bg-[#2B2112] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F4DE9A] transition-colors hover:bg-[#3F3016] cursor-pointer"
+                      >
+                        {copiedCode === promo.code ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        {copiedCode === promo.code ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </article>
           ))}
         </div>
       )}
 
       {flashProducts.length > 0 && (
-        <div className="space-y-6 pt-6 border-t border-[#F8D2D5]">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <section className="mt-16 border-t border-[#E6D9AE] pt-12 sm:mt-20">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="font-sans text-2xl font-extrabold text-stone-900 flex items-center gap-2">
-                <Flame className="w-6 h-6 text-[#A80C14] fill-[#A80C14]" /> Limited-Time Flash Sale Items
-              </h2>
-              <p className="text-xs text-stone-500">Up to 30% discount on select modest designs.</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#8A6510]">Flash sale</p>
+              <h2 className="mt-2 font-serif text-3xl sm:text-4xl">On sale now</h2>
+              <p className="mt-2 text-[14px] text-[#2B2112]/60">Limited time. When the timer ends, the price goes back up.</p>
             </div>
             {saleEndsAt && <CountdownTimer saleEndsAt={saleEndsAt} />}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
             {flashProducts.map((prod) => (
               <ProductCard key={prod.id} product={prod} />
             ))}
           </div>
-        </div>
+        </section>
       )}
     </div>
   );

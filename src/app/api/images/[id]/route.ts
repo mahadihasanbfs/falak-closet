@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isAdminAuthenticated } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
@@ -94,6 +95,9 @@ export async function HEAD(req: Request, { params }: RouteContext) {
 
 export async function DELETE(_req: Request, { params }: RouteContext) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const { id } = await params;
     if (!id || !/^[a-f\d]{24}$/i.test(id)) {
       return NextResponse.json({ success: false, error: 'Invalid image ID' }, { status: 400 });

@@ -4,7 +4,6 @@ import React, { createContext, useContext, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { CheckCircle2, ShoppingBag, Heart, X, ArrowRight } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
 
 export interface ToastMessage {
   id: string;
@@ -47,56 +46,56 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
 
       {/* Toast Notification Container */}
-      <div className="fixed top-20 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2.5 max-w-sm w-full mx-auto sm:mx-0 pointer-events-none">
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-3 top-[76px] z-[60] mx-auto flex w-auto max-w-[400px] flex-col gap-2.5 sm:inset-x-auto sm:right-5 sm:top-[96px] sm:mx-0 sm:w-[400px]"
+      >
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className="pointer-events-auto p-3.5 bg-white/70 text-stone-800 border border-white/30 rounded-2xl shadow-[0_10px_35px_rgba(217,38,112,0.1)] backdrop-blur-xl flex items-center justify-between gap-3.5 animate-in slide-in-from-right-8 duration-300 transition-all"
+            role="status"
+            className="pointer-events-auto relative overflow-hidden rounded-2xl border border-[#E0B04A]/40 bg-[#2B2112] text-[#FBF6E9] shadow-[0_24px_50px_-18px_rgba(43,33,18,0.75)] animate-in slide-in-from-top-4 fade-in duration-300 sm:slide-in-from-right-8"
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-3 py-2.5 pl-2.5 pr-2">
               {toast.image ? (
-                <div className="relative w-12 h-14 rounded-xl overflow-hidden bg-stone-100 flex-shrink-0 border border-[#F8D2D5]">
-                  <Image src={toast.image} alt={toast.title} fill sizes="48px" className="object-cover" />
+                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[#E0B04A]/50 bg-[#3F3016]">
+                  <Image src={toast.image} alt="" fill sizes="44px" className="object-cover" />
                 </div>
               ) : (
-                <div className="w-10 h-10 rounded-full bg-[#FDF2F3] text-[#A80C14] flex items-center justify-center flex-shrink-0 font-bold border border-[#F8D2D5]/45">
-                  {toast.type === 'cart' ? <ShoppingBag className="w-5 h-5" /> : <Heart className="w-5 h-5 text-[#A80C14] fill-[#A80C14]" />}
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#3F3016] text-[#F4DE9A]">
+                  {toast.type === 'cart' ? <ShoppingBag className="h-5 w-5" /> : <Heart className="h-5 w-5 fill-[#E0B04A] text-[#E0B04A]" />}
                 </div>
               )}
 
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#A80C14]">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
-                  <span>{toast.title}</span>
-                </div>
-                <p className="text-xs font-bold text-stone-800 truncate">{toast.subtitle}</p>
-                {toast.price !== undefined && (
-                  <p className="text-[11px] font-mono text-stone-500 font-bold">
-                    {formatCurrency(toast.price)}
-                  </p>
-                )}
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 text-[12px] font-medium text-[#F4DE9A]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{toast.title}</span>
+                </p>
+                <p className="mt-0.5 truncate text-[13px] text-[#FBF6E9]/80">{toast.subtitle}</p>
               </div>
-            </div>
 
-            <div className="flex items-center gap-2">
               {toast.actionLink && (
                 <Link
                   href={toast.actionLink}
                   onClick={() => removeToast(toast.id)}
-                  className="px-3 py-1.5 bg-[#FFF5F7] border border-[#F8D2D5] hover:bg-[#A80C14] text-[#A80C14] hover:text-white text-[11px] font-bold rounded-xl transition-all duration-300 flex items-center gap-1 whitespace-nowrap shadow-xs cursor-pointer active:scale-95"
+                  className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#F4DE9A] px-3.5 text-[12px] font-semibold text-[#2B2112] transition-colors hover:bg-[#E0B04A] active:scale-95"
                 >
-                  <span>{toast.actionText || 'View'}</span>
-                  <ArrowRight className="w-3 h-3" />
+                  {toast.actionText || 'View'}
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               )}
 
               <button
                 onClick={() => removeToast(toast.id)}
-                className="p-1 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
+                aria-label="Dismiss"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#FBF6E9]/45 transition-colors hover:text-[#FBF6E9] cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="h-4 w-4" />
               </button>
             </div>
+
+            <span className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-[#E0B04A] [animation:toast-timer_4s_linear_forwards]" aria-hidden />
           </div>
         ))}
       </div>

@@ -76,7 +76,7 @@ function Field({
   return (
     <div className={`space-y-1.5 ${className}`}>
       <label htmlFor={`co-${name}`} className="text-[11px] sm:text-xs font-bold text-stone-700">
-        {label} {required && <span className="text-[#A80C14]">*</span>}
+        {label} {required && <span className="text-[#8A6510]">*</span>}
       </label>
       <input
         id={`co-${name}`}
@@ -90,7 +90,7 @@ function Field({
         inputMode={inputMode}
         pattern={pattern}
         maxLength={maxLength}
-        className="w-full min-h-[44px] px-4 bg-stone-50 border border-stone-200 rounded-2xl text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#A80C14] focus:border-transparent transition-shadow"
+        className="w-full min-h-[44px] px-4 bg-stone-50 border border-stone-200 rounded-2xl text-xs sm:text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C99A2E] focus:border-transparent transition-shadow"
       />
     </div>
   );
@@ -155,7 +155,7 @@ function SearchableSelect<T extends string | number = string | number>({
   return (
     <div ref={containerRef} className={`space-y-1.5 relative ${className}`}>
       <label htmlFor={id} className="text-[11px] sm:text-xs font-bold text-stone-700 flex items-center justify-between">
-        <span>{label} {required && <span className="text-[#A80C14]">*</span>}</span>
+        <span>{label} {required && <span className="text-[#8A6510]">*</span>}</span>
         {selectedOption && <span className="text-[10px] text-emerald-600 font-semibold">✓ Selected</span>}
       </label>
 
@@ -179,14 +179,14 @@ function SearchableSelect<T extends string | number = string | number>({
           setSearchQuery('');
         }}
         className={`w-full min-h-[44px] px-4 bg-stone-50 border rounded-2xl text-xs sm:text-sm text-left flex items-center justify-between gap-2 transition-all ${isOpen
-          ? 'border-[#A80C14] ring-2 ring-[#A80C14]/20 bg-white shadow-sm'
+          ? 'border-[#C99A2E] ring-2 ring-[#C99A2E]/20 bg-white shadow-sm'
           : 'border-stone-200 hover:border-stone-300'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
       >
         <span className={`truncate ${selectedOption ? 'font-bold text-stone-900' : 'text-stone-400'}`}>
           {loading ? 'Loading options…' : selectedOption ? selectedOption.label : placeholder}
         </span>
-        <ChevronDown className={`w-4 h-4 text-stone-400 shrink-0 transition-transform ${isOpen ? 'rotate-180 text-[#A80C14]' : ''}`} />
+        <ChevronDown className={`w-4 h-4 text-stone-400 shrink-0 transition-transform ${isOpen ? 'rotate-180 text-[#8A6510]' : ''}`} />
       </button>
 
       {/* Floating Search Dropdown Overlay */}
@@ -200,7 +200,7 @@ function SearchableSelect<T extends string | number = string | number>({
                 placeholder={`Search ${label.toLowerCase()}…`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-9 pl-3 pr-8 bg-white border border-stone-200 rounded-xl text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#A80C14]"
+                className="w-full h-9 pl-3 pr-8 bg-white border border-stone-200 rounded-xl text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#C99A2E]"
               />
               {searchQuery && (
                 <button
@@ -232,7 +232,7 @@ function SearchableSelect<T extends string | number = string | number>({
                       setSearchQuery('');
                     }}
                     className={`w-full px-4 py-2.5 text-left flex items-center justify-between transition-colors ${isSelected
-                      ? 'bg-[#FDF2F3] text-[#A80C14] font-bold'
+                      ? 'bg-[#FFF9EA] text-[#8A6510] font-bold'
                       : 'text-stone-700 hover:bg-stone-50'
                       }`}
                   >
@@ -242,7 +242,7 @@ function SearchableSelect<T extends string | number = string | number>({
                         <span className="text-[10px] text-stone-400 font-normal truncate">{opt.subLabel}</span>
                       )}
                     </div>
-                    {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[#A80C14] shrink-0" />}
+                    {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[#8A6510] shrink-0" />}
                   </button>
                 );
               })
@@ -679,7 +679,7 @@ export default function CheckoutClient() {
   const totalAmount = effectiveTotalAmount;
 
   const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
-  const [isIpBlocked, setIsIpBlocked] = useState(false);
+  const [isIpBlocked] = useState(false);
   const [userIp] = useState<string>('103.24.12.89');
 
   // Mobile summary disclosure + sticky CTA
@@ -766,26 +766,6 @@ export default function CheckoutClient() {
       });
     }
   }, [user]);
-
-  // Check IP blocking status
-  React.useEffect(() => {
-    const checkBlockedIp = async () => {
-      try {
-        const res = await fetch('/api/security/block-ip');
-        const data = await res.json();
-        const localBlocked = JSON.parse(localStorage.getItem('falak_blocked_ips') || '[]');
-        const allBlocked = [...(data.blockedIps || []), ...localBlocked];
-        const isBlocked = allBlocked.some((b: { ip: string }) => b.ip === userIp);
-        if (isBlocked) setIsIpBlocked(true);
-      } catch {
-        const localBlocked = JSON.parse(localStorage.getItem('falak_blocked_ips') || '[]');
-        if (localBlocked.some((b: { ip: string }) => b.ip === userIp)) setIsIpBlocked(true);
-      }
-    };
-    if (userIp) {
-      checkBlockedIp();
-    }
-  }, [userIp]);
 
   // Lock background scroll, close on Escape for bKash & Policy modals
   useEffect(() => {
@@ -999,11 +979,11 @@ export default function CheckoutClient() {
         </div>
 
         {/* Order Receipt Box */}
-        <div className="p-4 sm:p-6 bg-white rounded-3xl border border-[#F8D2D5] text-left space-y-4 shadow-sm">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-[#F8D2D5] pb-3 gap-2">
+        <div className="p-4 sm:p-6 bg-white rounded-3xl border border-[#EBD9A0] text-left space-y-4 shadow-sm">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-[#EBD9A0] pb-3 gap-2">
             <div>
               <span className="text-[10px] text-stone-400 uppercase tracking-wider">Order Reference ID</span>
-              <div className="font-mono font-bold text-lg sm:text-xl text-[#A80C14] break-all">
+              <div className="font-mono font-bold text-lg sm:text-xl text-[#8A6510] break-all">
                 {createdOrder.id}
               </div>
             </div>
@@ -1030,7 +1010,7 @@ export default function CheckoutClient() {
               <p className="font-bold text-stone-900">Delivery &amp; Payment:</p>
               <p className="text-stone-500">{createdOrder.deliveryMethod}</p>
               <p className="text-stone-500">{createdOrder.paymentMethod}</p>
-              <p className="font-bold text-[#A80C14] mt-2 font-mono text-sm">
+              <p className="font-bold text-[#8A6510] mt-2 font-mono text-sm">
                 Total Paid: ৳ {createdOrder.total}
               </p>
             </div>
@@ -1040,7 +1020,7 @@ export default function CheckoutClient() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <Link
             href={`/track?id=${createdOrder.id}`}
-            className="w-full sm:w-auto min-h-[48px] px-8 inline-flex items-center justify-center bg-[#A80C14] text-white font-bold text-xs uppercase tracking-wider rounded-full hover:bg-[#8C0A10] active:scale-95 transition-all shadow-md gap-2"
+            className="w-full sm:w-auto min-h-[48px] px-8 inline-flex items-center justify-center bg-[#2B2112] text-white font-bold text-xs uppercase tracking-wider rounded-full hover:bg-[#3F3016] active:scale-95 transition-all shadow-md gap-2"
           >
             <Truck className="w-4 h-4" />
             <span>Track Order Status</span>
@@ -1060,7 +1040,7 @@ export default function CheckoutClient() {
   if (activeItems.length === 0) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 sm:py-24 text-center space-y-5 pb-28 lg:pb-12">
-        <div className="w-20 h-20 bg-[#FDF2F3] text-[#A80C14] rounded-full flex items-center justify-center mx-auto shadow-sm">
+        <div className="w-20 h-20 bg-[#FFF9EA] text-[#8A6510] rounded-full flex items-center justify-center mx-auto shadow-sm">
           <ShoppingBag className="w-10 h-10" />
         </div>
         <div className="space-y-2">
@@ -1074,7 +1054,7 @@ export default function CheckoutClient() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <Link
             href="/shop"
-            className="w-full sm:w-auto min-h-[48px] px-8 inline-flex items-center justify-center bg-[#A80C14] text-white font-bold text-xs uppercase tracking-wider rounded-full hover:bg-[#8C0A10] active:scale-95 transition-all shadow-md gap-2"
+            className="w-full sm:w-auto min-h-[48px] px-8 inline-flex items-center justify-center bg-[#2B2112] text-white font-bold text-xs uppercase tracking-wider rounded-full hover:bg-[#3F3016] active:scale-95 transition-all shadow-md gap-2"
           >
             <ShoppingBag className="w-4 h-4" />
             <span>Start Shopping</span>
@@ -1092,15 +1072,15 @@ export default function CheckoutClient() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-10 space-y-6 lg:space-y-8 pb-44 lg:pb-12">
-      <div className="flex items-center justify-between border-b border-[#F8D2D5] pb-3 sm:pb-4">
+      <div className="flex items-center justify-between border-b border-[#EBD9A0] pb-3 sm:pb-4">
         <Link
           href="/cart"
-          className="flex items-center gap-1.5 min-h-[40px] text-xs font-semibold text-stone-500 hover:text-[#A80C14] transition-colors"
+          className="flex items-center gap-1.5 min-h-[40px] text-xs font-semibold text-stone-500 hover:text-[#8A6510] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Return to Cart
         </Link>
         <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold text-stone-400">
-          <Lock className="w-3.5 h-3.5 text-emerald-600" /> Secure SSL Checkout
+          <Lock className="w-3.5 h-3.5 text-[#8A6510]" /> Secure SSL Checkout
         </div>
       </div>
 
@@ -1108,7 +1088,7 @@ export default function CheckoutClient() {
         {/* Order Summary — FIRST on mobile (collapsed by default), right rail on desktop.
             One markup source, reordered via grid placement. */}
         <aside className="lg:col-span-5 lg:order-2">
-          <div className="lg:sticky lg:top-24 bg-white rounded-3xl border border-[#F8D2D5] shadow-xs overflow-hidden">
+          <div className="lg:sticky lg:top-24 bg-white rounded-[20px] border border-[#EBD9A0] shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)] overflow-hidden">
             {/* Summary header — doubles as the mobile disclosure toggle */}
             <button
               type="button"
@@ -1117,9 +1097,9 @@ export default function CheckoutClient() {
               className="lg:cursor-default lg:pointer-events-none w-full flex items-center justify-between gap-3 p-4 sm:p-6 text-left"
             >
               <div className="min-w-0">
-                <h2 className="font-bold text-xs sm:text-lg text-stone-900 flex items-center gap-2">
+                <h2 className="font-serif font-semibold text-[17px] sm:text-[22px] text-[#2B2112] flex items-center gap-2">
                   {buyNowItems ? 'Quick Order' : 'Order Summary'}
-                  <span className="px-2 text-xs py-0.5 bg-[#FDF2F3] border border-[#F8D2D5] rounded-full text-[10px] font-bold text-[#A80C14]">
+                  <span className="px-2 text-xs py-0.5 bg-[#FFF9EA] border border-[#EBD9A0] rounded-full text-[10px] font-bold text-[#8A6510]">
                     {activeItems.length} {activeItems.length === 1 ? 'item' : 'items'}
                   </span>
                   {buyNowItems && (
@@ -1133,7 +1113,7 @@ export default function CheckoutClient() {
               <div className="flex items-center gap-2 shrink-0">
                 <div className="text-right">
                   <span className="block text-[9px] text-stone-400 uppercase tracking-wider leading-none">Total</span>
-                  <span className="font-extrabold text-[#A80C14] font-mono text-base sm:text-lg leading-tight">
+                  <span className="font-semibold text-[#8A6510] font-serif text-base sm:text-lg leading-tight">
                     ৳ {totalAmount}
                   </span>
                 </div>
@@ -1142,8 +1122,8 @@ export default function CheckoutClient() {
             </button>
 
             {/* Collapsible body: always open on lg, toggled on mobile */}
-            <div className={`${isSummaryOpen ? 'block' : 'hidden'} lg:block border-t border-[#F8D2D5] p-4 sm:p-6 space-y-4`}>
-              <div className="divide-y divide-[#FDF2F3] max-h-72 overflow-y-auto overscroll-contain pr-1 -mr-1">
+            <div className={`${isSummaryOpen ? 'block' : 'hidden'} lg:block border-t border-[#EBD9A0] p-4 sm:p-6 space-y-4`}>
+              <div className="divide-y divide-[#FFF9EA] max-h-72 overflow-y-auto overscroll-contain pr-1 -mr-1">
                 {activeItems.map((item, idx) => {
                   const itemImg = getProductVariationImage(item.product, item.selectedColor);
                   const itemPrice = getProductVariationPrice(item.product, item.selectedColor, item.selectedSize);
@@ -1152,11 +1132,11 @@ export default function CheckoutClient() {
                   return (
                     <div key={idx} className="py-3 flex items-center justify-between text-xs gap-2.5">
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <div className="relative w-11 h-13 rounded-xl overflow-hidden bg-stone-100 flex-shrink-0 border border-stone-200">
+                        <div className="relative w-11 h-13 rounded-xl overflow-hidden bg-stone-100 flex-shrink-0 border border-[#E6D9AE]">
                           <Image src={itemImg} alt={item.product?.name || 'Product'} fill sizes="44px" className="object-cover" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-bold text-stone-900 line-clamp-1 text-xs">{item.product?.name}</p>
+                          <p className="font-bold text-[#2B2112] line-clamp-1 text-xs">{item.product?.name}</p>
                           <div className="flex items-center gap-1.5 text-[10px] text-stone-500 truncate mt-0.5 font-medium">
                             {item.selectedColor && (
                               <span className="inline-flex items-center gap-1">
@@ -1179,7 +1159,7 @@ export default function CheckoutClient() {
                               </>
                             )}
                           </div>
-                          <p className="text-[11px] font-mono font-semibold text-[#A80C14] mt-0.5">
+                          <p className="text-[11px] font-serif font-semibold text-[#8A6510] mt-0.5">
                             ৳ {itemPrice}
                           </p>
                         </div>
@@ -1187,7 +1167,7 @@ export default function CheckoutClient() {
 
                       <div className="flex items-center gap-2 shrink-0">
                         {/* Quantity Stepper Controller */}
-                        <div className="flex items-center border border-stone-200 rounded-xl overflow-hidden bg-stone-50/80 shadow-2xs">
+                        <div className="flex items-center border border-[#E6D9AE] rounded-xl overflow-hidden bg-[#FBF6E9]/80 shadow-2xs">
                           <button
                             type="button"
                             onClick={() => handleUpdateQty(item, -1)}
@@ -1197,7 +1177,7 @@ export default function CheckoutClient() {
                           >
                             <Minus className="w-3 h-3" />
                           </button>
-                          <span className="w-6 text-center font-extrabold text-xs text-stone-900 font-mono">
+                          <span className="w-6 text-center font-semibold text-xs text-[#2B2112] font-serif">
                             {item.quantity}
                           </span>
                           <button
@@ -1211,7 +1191,7 @@ export default function CheckoutClient() {
                           </button>
                         </div>
 
-                        <span className="font-extrabold text-stone-900 font-mono text-xs sm:text-sm min-w-[55px] text-right">
+                        <span className="font-semibold text-[#2B2112] font-serif text-xs sm:text-sm min-w-[55px] text-right">
                           ৳ {itemPrice * item.quantity}
                         </span>
                       </div>
@@ -1223,7 +1203,7 @@ export default function CheckoutClient() {
               {/* Promo Code Voucher Input */}
               <div className="space-y-2">
                 {appliedCoupon ? (
-                  <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs font-semibold text-emerald-800">
+                  <div className="flex items-center justify-between p-3 bg-[#FBF3DF] border border-[#E0B04A]/50 rounded-2xl text-xs font-semibold text-[#8A6510]">
                     <span className="flex items-center gap-1.5 font-bold uppercase min-w-0">
                       <Ticket className="w-4 h-4 shrink-0" />
                       <span className="truncate">{appliedCoupon.code} — −৳{discountAmount}</span>
@@ -1232,7 +1212,7 @@ export default function CheckoutClient() {
                       type="button"
                       onClick={removePromoCode}
                       aria-label="Remove promo code"
-                      className="w-8 h-8 -my-1 -mr-1 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-700 hover:bg-emerald-100 transition-colors shrink-0"
+                      className="w-8 h-8 -my-1 -mr-1 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-700 hover:bg-[#FBF3DF] transition-colors shrink-0"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1245,13 +1225,13 @@ export default function CheckoutClient() {
                       placeholder="Enter Promo Code (e.g. EID2026)"
                       value={promoCodeInput}
                       onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-                      className="flex-1 min-h-[44px] px-3.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-mono font-bold uppercase text-stone-900 placeholder:font-sans placeholder:font-normal placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#A80C14] focus:border-transparent"
+                      className="flex-1 min-h-[44px] px-3.5 bg-[#FBF6E9] border border-[#E6D9AE] rounded-xl text-xs font-serif font-bold uppercase text-[#2B2112] placeholder:font-sans placeholder:font-normal placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C99A2E] focus:border-transparent"
                     />
                     <button
                       type="button"
                       onClick={handleApplyPromoCode}
                       disabled={isValidatingPromo || !promoCodeInput.trim()}
-                      className="px-4 min-h-[44px] bg-stone-900 hover:bg-stone-700 active:scale-95 text-white font-bold text-xs rounded-xl transition-all cursor-pointer disabled:opacity-50 disabled:active:scale-100"
+                      className="px-5 min-h-[44px] bg-[#2B2112] hover:bg-[#3F3016] active:scale-95 text-[#F4DE9A] font-semibold text-xs uppercase tracking-[0.14em] rounded-full transition-all cursor-pointer disabled:opacity-50 disabled:active:scale-100"
                     >
                       {isValidatingPromo ? 'Checking…' : 'Apply'}
                     </button>
@@ -1260,7 +1240,7 @@ export default function CheckoutClient() {
                 {promoFeedback && (
                   <p
                     role="status"
-                    className={`text-[11px] font-bold ${promoFeedback.type === 'success' ? 'text-emerald-600' : 'text-red-600'}`}
+                    className={`text-[11px] font-bold ${promoFeedback.type === 'success' ? 'text-[#8A6510]' : 'text-red-600'}`}
                   >
                     {promoFeedback.message}
                   </p>
@@ -1272,36 +1252,36 @@ export default function CheckoutClient() {
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[#F8D2D5] space-y-2 text-xs text-stone-600">
+              <div className="pt-3 border-t border-[#EBD9A0] space-y-2 text-xs text-stone-600">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span className="font-bold text-stone-900">৳ {subtotal}</span>
+                  <span className="font-bold text-[#2B2112]">৳ {subtotal}</span>
                 </div>
                 {activeComboDiscount > 0 && (
-                  <div className="flex justify-between text-emerald-600 font-bold">
+                  <div className="flex justify-between text-[#8A6510] font-bold">
                     <span>Combo Pack Discount</span>
                     <span>-৳ {activeComboDiscount}</span>
                   </div>
                 )}
                 {!buyNowItems && appliedCoupon && (appliedCoupon.calculatedDiscount || 0) > 0 && (
-                  <div className="flex justify-between text-emerald-600 font-bold">
+                  <div className="flex justify-between text-[#8A6510] font-bold">
                     <span>Coupon Discount ({appliedCoupon.code})</span>
                     <span>-৳ {appliedCoupon.calculatedDiscount}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center text-xs">
                   <span>Delivery Fee</span>
-                  <div className="text-right font-bold text-stone-900">
+                  <div className="text-right font-bold text-[#2B2112]">
                     {effectiveShippingFee === 0 ? (
-                      <span className="text-emerald-600 uppercase font-extrabold">Free Shipping</span>
+                      <span className="text-[#8A6510] uppercase font-semibold">Free Shipping</span>
                     ) : (
                       <span>৳ {effectiveShippingFee}</span>
                     )}
                   </div>
                 </div>
-                <div className="flex justify-between text-base font-bold text-stone-900 pt-2 border-t border-[#F8D2D5]">
+                <div className="flex justify-between text-base font-bold text-[#2B2112] pt-2 border-t border-[#EBD9A0]">
                   <span>Total</span>
-                  <span className="text-[#A80C14] text-xl font-extrabold">৳ {totalAmount}</span>
+                  <span className="text-[#8A6510] text-xl font-semibold">৳ {totalAmount}</span>
                 </div>
               </div>
 
@@ -1309,56 +1289,35 @@ export default function CheckoutClient() {
               <button
                 type="submit"
                 disabled={isSubmitting || isCalculatingShipping}
-                className="hidden lg:flex w-full min-h-[52px] items-center justify-center bg-[#A80C14] hover:bg-[#8C0A10] active:scale-[0.99] text-white font-extrabold text-xs uppercase tracking-wider rounded-full transition-all shadow-md gap-2 cursor-pointer disabled:opacity-50"
+                className="hidden lg:flex w-full min-h-[52px] items-center justify-center bg-[#2B2112] hover:bg-[#3F3016] active:scale-[0.99] text-white font-semibold text-xs uppercase tracking-wider rounded-full transition-all shadow-md gap-2 cursor-pointer disabled:opacity-50"
               >
                 <span>{isSubmitting ? 'Processing Order…' : 'Complete Order'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
               <p className="hidden lg:flex items-center justify-center gap-1.5 text-[10px] font-semibold text-stone-400">
-                <Lock className="w-3 h-3 text-emerald-600" /> 256-bit encrypted secure checkout
+                <Lock className="w-3 h-3 text-[#8A6510]" /> 256-bit encrypted secure checkout
               </p>
             </div>
           </div>
         </aside>
 
         {/* Shipping Details */}
-        <div className="lg:col-span-7 lg:order-1 space-y-5 lg:space-y-6">
-          {/* Delivery & Order Policy Trigger Banner */}
+        <div className="lg:col-span-7 lg:order-1 flex flex-col gap-5 lg:gap-6">
+          {/* Delivery & order policy: a quiet link, not a banner */}
           <button
             type="button"
             onClick={() => setIsPolicyModalOpen(true)}
-            className="w-full flex items-center justify-between p-3.5 sm:p-4 bg-gradient-to-r from-rose-50 via-amber-50/60 to-stone-50 border border-[#F8D2D5] hover:border-[#A80C14]/40 rounded-2xl text-xs transition-all text-stone-900 group cursor-pointer shadow-xs active:scale-[0.99]"
+            className="order-3 flex items-center justify-center gap-1.5 py-1 text-[12px] font-medium text-[#8A6510] underline underline-offset-4 cursor-pointer"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#A80C14] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
-                <FileText className="w-5 h-5" />
-              </div>
-              <div className="text-left min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-extrabold text-stone-900 text-xs sm:text-sm">
-                    ডেলিভারি ও অর্ডার পলিসি (সকল নিয়মাবলী)
-                  </span>
-                  <span className="px-2 py-0.5 bg-[#A80C14]/10 text-[#A80C14] rounded-full text-[10px] font-bold">
-                    গুরুত্বপূর্ণ
-                  </span>
-                </div>
-                <span className="block text-[11px] text-stone-500 truncate font-normal mt-0.5">
-                  ক্যাশ অন ডেলিভারি, চার্জ, অর্ডার কনফার্মেশন ও রিটার্ন সংক্রান্ত তথ্য
-                </span>
-              </div>
-            </div>
-            <span className="px-3 py-1.5 bg-[#A80C14] text-white rounded-full text-[11px] font-bold shrink-0 group-hover:bg-[#8C0A10] transition-colors flex items-center gap-1 shadow-xs">
-              <span>নিয়মাবলী দেখুন</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </span>
+            <FileText className="h-3.5 w-3.5" /> ডেলিভারি ও অর্ডার নিয়মাবলী দেখুন
           </button>
 
           {/* Payment Option */}
-          <section className="bg-white p-4 sm:p-6 rounded-3xl border border-[#F8D2D5] shadow-xs space-y-3">
-            <h2 className="font-bold text-base sm:text-lg text-stone-900 flex items-center gap-2">
-              <span className="w-7 h-7 rounded-full bg-[#A80C14]/10 text-[#A80C14] text-xs font-black flex items-center justify-center shrink-0">1</span>
-              Payment Option
+          <section className="order-2 bg-white p-4 sm:p-6 rounded-[20px] border border-[#EBD9A0] shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)] space-y-3">
+            <h2 className="font-serif font-semibold text-[19px] sm:text-[22px] text-[#2B2112] flex items-center gap-2">
+              <span className="w-8 h-8 rounded-full bg-[#2B2112] text-[#F4DE9A] font-serif text-sm font-semibold flex items-center justify-center shrink-0">2</span>
+              How do you want to pay?
             </h2>
 
             <div className="space-y-2.5 text-xs" role="radiogroup" aria-label="Payment method">
@@ -1380,8 +1339,8 @@ export default function CheckoutClient() {
                   <label
                     key={pm.id}
                     className={`flex items-start gap-3 min-h-[56px] p-3.5 rounded-2xl border cursor-pointer transition-all active:scale-[0.99] ${isSelected
-                      ? 'border-[#A80C14] bg-[#FDF2F3] font-bold shadow-xs'
-                      : 'border-stone-200 text-stone-700 hover:border-[#F8D2D5]'
+                      ? 'border-[#C99A2E] bg-[#FFF9EA] font-bold shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)]'
+                      : 'border-[#E6D9AE] text-stone-700 hover:border-[#EBD9A0]'
                       }`}
                   >
                     <input
@@ -1389,13 +1348,13 @@ export default function CheckoutClient() {
                       name="paymentMethod"
                       checked={isSelected}
                       onChange={() => setPaymentMethod(pm.id)}
-                      className="accent-[#A80C14] w-4 h-4 shrink-0 mt-0.5"
+                      className="accent-[#8A6510] w-4 h-4 shrink-0 mt-0.5"
                     />
-                    <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isSelected ? 'bg-[#A80C14] text-white' : 'bg-stone-100 text-stone-500'}`}>
+                    <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isSelected ? 'bg-[#2B2112] text-white' : 'bg-stone-100 text-stone-500'}`}>
                       <Icon className="w-[18px] h-[18px]" />
                     </span>
                     <span className="min-w-0">
-                      <span className={`block font-bold ${isSelected ? 'text-[#A80C14]' : 'text-stone-800'}`}>{pm.id}</span>
+                      <span className={`block font-bold ${isSelected ? 'text-[#8A6510]' : 'text-stone-800'}`}>{pm.id}</span>
                       <span className="block text-[10px] text-stone-500 font-normal mt-0.5 leading-snug">{pm.desc}</span>
                     </span>
                   </label>
@@ -1405,15 +1364,15 @@ export default function CheckoutClient() {
           </section>
 
           {/* Shipping & Contact Details */}
-          <section className="bg-white p-4 sm:p-6 rounded-3xl border border-[#F8D2D5] shadow-xs space-y-4">
+          <section className="order-1 bg-white p-4 sm:p-6 rounded-[20px] border border-[#EBD9A0] shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)] space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="font-bold text-base sm:text-lg text-stone-900 flex items-center gap-2">
-                <span className="w-7 h-7 rounded-full bg-[#A80C14]/10 text-[#A80C14] text-xs font-black flex items-center justify-center shrink-0">2</span>
-                Shipping &amp; Contact Details
+              <h2 className="font-serif font-semibold text-[19px] sm:text-[22px] text-[#2B2112] flex items-center gap-2">
+                <span className="w-8 h-8 rounded-full bg-[#2B2112] text-[#F4DE9A] font-serif text-sm font-semibold flex items-center justify-center shrink-0">1</span>
+                Where should we deliver?
               </h2>
               {!user && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold shadow-xs">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FBF3DF] border border-[#E0B04A]/50 text-[#8A6510] text-[11px] font-bold shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)]">
+                  <span className="w-2 h-2 rounded-full bg-[#C99A2E]" />
                   গেস্ট চেকআউট (একাউন্ট খোলার প্রয়োজন নেই)
                 </span>
               )}
@@ -1457,12 +1416,12 @@ export default function CheckoutClient() {
 
                 {/* Real-time Location Detection & Rate Status Badge */}
                 {parsedAddress.isRecognized ? (
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-xs text-emerald-900 transition-all shadow-xs">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#FBF3DF]/90 border border-[#E0B04A]/50 text-xs text-[#2B2112] transition-all shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)]">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-[#C99A2E] shrink-0" />
                       <span className="font-semibold truncate">{parsedAddress.badgeLabelBn}</span>
                     </div>
-                    <span className="font-bold text-[#A80C14] bg-white px-2.5 py-0.5 rounded-lg border border-rose-100 shadow-xs shrink-0 ml-2">
+                    <span className="font-bold text-[#8A6510] bg-white px-2.5 py-0.5 rounded-lg border border-[#EBD9A0] shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)] shrink-0 ml-2">
                       {effectiveShippingFee === 0 ? 'ফ্রি ডেলিভারি' : `৳ ${effectiveShippingFee}`}
                     </span>
                   </div>
@@ -1476,20 +1435,20 @@ export default function CheckoutClient() {
             </div>
 
             {/* Delivery Fee Info Banner with Active Tier Highlight */}
-            <div className="p-3.5 bg-rose-50/60 border border-[#F8D2D5] rounded-2xl text-xs text-stone-700 space-y-2">
-              <div className="flex items-center justify-between font-bold text-stone-900 flex-wrap gap-1">
-                <span className="flex items-center gap-1.5 text-[#A80C14]">
+            <div className="p-3.5 bg-[#FBF3DF] border border-[#EBD9A0] rounded-2xl text-xs text-stone-700 space-y-2">
+              <div className="flex items-center justify-between font-bold text-[#2B2112] flex-wrap gap-1">
+                <span className="flex items-center gap-1.5 text-[#8A6510]">
                   <Truck className="w-4 h-4" /> Standard Delivery Rates
                 </span>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => setIsPolicyModalOpen(true)}
-                    className="text-[11px] text-[#A80C14] hover:underline font-bold flex items-center gap-1 cursor-pointer"
+                    className="text-[11px] text-[#8A6510] hover:underline font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <Info className="w-3.5 h-3.5" /> শর্তাবলী দেখুন
                   </button>
-                  <span className="font-mono font-bold text-xs text-[#A80C14]">
+                  <span className="font-serif font-bold text-xs text-[#8A6510]">
                     {effectiveShippingFee === 0 ? 'Free Shipping' : `৳ ${effectiveShippingFee}`}
                   </span>
                 </div>
@@ -1498,8 +1457,8 @@ export default function CheckoutClient() {
                 <span
                   className={`px-2 py-0.5 rounded-md transition-colors ${
                     parsedAddress.tier === 'dhaka_core' && parsedAddress.isRecognized
-                      ? 'bg-[#A80C14] text-white font-bold shadow-xs'
-                      : 'text-stone-600 bg-white/70 border border-[#F8D2D5]'
+                      ? 'bg-[#2B2112] text-white font-bold shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)]'
+                      : 'text-stone-600 bg-white/70 border border-[#EBD9A0]'
                   }`}
                 >
                   Inside Dhaka: <strong>৳80</strong>
@@ -1507,8 +1466,8 @@ export default function CheckoutClient() {
                 <span
                   className={`px-2 py-0.5 rounded-md transition-colors ${
                     parsedAddress.tier === 'dhaka_subarea' && parsedAddress.isRecognized
-                      ? 'bg-[#A80C14] text-white font-bold shadow-xs'
-                      : 'text-stone-600 bg-white/70 border border-[#F8D2D5]'
+                      ? 'bg-[#2B2112] text-white font-bold shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)]'
+                      : 'text-stone-600 bg-white/70 border border-[#EBD9A0]'
                   }`}
                 >
                   Sub-area Dhaka: <strong>৳100</strong>
@@ -1516,8 +1475,8 @@ export default function CheckoutClient() {
                 <span
                   className={`px-2 py-0.5 rounded-md transition-colors ${
                     (parsedAddress.tier === 'outside_dhaka' || !parsedAddress.isRecognized) && effectiveShippingFee === 150
-                      ? 'bg-[#A80C14] text-white font-bold shadow-xs'
-                      : 'text-stone-600 bg-white/70 border border-[#F8D2D5]'
+                      ? 'bg-[#2B2112] text-white font-bold shadow-[0_20px_44px_-34px_rgba(43,33,18,0.5)]'
+                      : 'text-stone-600 bg-white/70 border border-[#EBD9A0]'
                   }`}
                 >
                   Outside Dhaka: <strong>৳150</strong>
@@ -1530,10 +1489,10 @@ export default function CheckoutClient() {
 
       {/* Sticky mobile purchase bar — offset matches MobileBottomNav including
           its env(safe-area-inset-bottom) padding once the nav overhaul lands. */}
-      <div className="lg:hidden fixed bottom-[calc(62px+env(safe-area-inset-bottom))] left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#F8D2D5] px-3 py-2.5 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
+      <div className="lg:hidden fixed bottom-[calc(62px+env(safe-area-inset-bottom))] left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#EBD9A0] px-3 py-2.5 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
         <div className="flex flex-col min-w-0 shrink-0">
           <span className="text-[9px] text-stone-400 uppercase tracking-wider leading-none">Total ({activeItems.length} {activeItems.length === 1 ? 'item' : 'items'})</span>
-          <span className="font-extrabold text-[#A80C14] font-mono text-base leading-tight">
+          <span className="font-semibold text-[#8A6510] font-serif text-base leading-tight">
             ৳ {totalAmount}
           </span>
         </div>
@@ -1541,7 +1500,7 @@ export default function CheckoutClient() {
           type="submit"
           form="checkout-form"
           disabled={isSubmitting}
-          className="flex-1 max-w-[62%] min-h-[44px] bg-[#A80C14] hover:bg-[#8C0A10] active:scale-95 text-white text-[11px] font-extrabold uppercase tracking-wider rounded-full transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="flex-1 max-w-[62%] min-h-[44px] bg-[#2B2112] hover:bg-[#3F3016] active:scale-95 text-white text-[11px] font-semibold uppercase tracking-wider rounded-full transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           <span>{isSubmitting ? 'Processing…' : 'Complete Order'}</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -1557,7 +1516,7 @@ export default function CheckoutClient() {
           aria-label="bKash payment"
           onClick={(e) => e.target === e.currentTarget && setIsBkashModalOpen(false)}
         >
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-stone-200 max-w-md w-full shadow-2xl overflow-hidden text-stone-900 flex flex-col max-h-[92vh]">
+          <div className="bg-white rounded-t-3xl sm:rounded-[20px] border border-[#E6D9AE] max-w-md w-full shadow-2xl overflow-hidden text-[#2B2112] flex flex-col max-h-[92vh]">
             {/* Header */}
             <div className="bg-[#E2136E] text-white p-5 sm:p-6 text-center space-y-2 relative shrink-0">
               <button
@@ -1571,15 +1530,15 @@ export default function CheckoutClient() {
               <div className="inline-flex items-center justify-center bg-white text-[#E2136E] rounded-2xl px-4 py-2 font-black text-xl tracking-wider shadow-sm select-none">
                 bKash
               </div>
-              <p className="text-xs text-[#F8D2D5]">Send Money Payment Portal</p>
+              <p className="text-xs text-[#EBD9A0]">Send Money Payment Portal</p>
             </div>
 
             <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-grow text-left">
               {/* Amount Info */}
-              <div className="bg-[#FDF2F3]/60 border border-[#F8D2D5] p-4 rounded-2xl flex items-center justify-between">
+              <div className="bg-[#FFF9EA]/60 border border-[#EBD9A0] p-4 rounded-2xl flex items-center justify-between">
                 <div>
                   <p className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">Amount to Pay</p>
-                  <p className="text-2xl font-black text-[#E2136E] font-mono">৳ {totalAmount}</p>
+                  <p className="text-2xl font-black text-[#E2136E] font-serif">৳ {totalAmount}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">Reference</p>
@@ -1591,7 +1550,7 @@ export default function CheckoutClient() {
               <button
                 type="button"
                 onClick={handleCopyNumber}
-                className="w-full p-4 bg-stone-50 border border-stone-200 rounded-2xl space-y-2 text-left hover:border-[#E2136E]/40 active:scale-[0.99] transition-all cursor-pointer"
+                className="w-full p-4 bg-[#FBF6E9] border border-[#E6D9AE] rounded-2xl space-y-2 text-left hover:border-[#E2136E]/40 active:scale-[0.99] transition-all cursor-pointer"
                 aria-label={`Copy bKash number ${bkashSettings?.bkashNumber || '01700000005'}`}
               >
                 <p className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">
@@ -1599,14 +1558,14 @@ export default function CheckoutClient() {
                 </p>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-base sm:text-lg font-extrabold text-stone-900 tracking-wide truncate">
+                    <span className="font-serif text-base sm:text-lg font-semibold text-[#2B2112] tracking-wide truncate">
                       {bkashSettings?.bkashNumber || '01700000005'}
                     </span>
-                    <span className="px-2 py-0.5 bg-[#FDF2F3] text-[#E2136E] border border-[#F8D2D5] rounded text-[9px] font-bold shrink-0">
+                    <span className="px-2 py-0.5 bg-[#FFF9EA] text-[#E2136E] border border-[#EBD9A0] rounded text-[9px] font-bold shrink-0">
                       {bkashSettings?.bkashAccountType || 'Personal'}
                     </span>
                   </div>
-                  <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all ${copied ? 'bg-emerald-500 text-white' : 'bg-[#E2136E] text-white'}`}>
+                  <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all ${copied ? 'bg-[#FBF3DF]0 text-white' : 'bg-[#E2136E] text-white'}`}>
                     {copied ? <CheckCircle2 className="w-4 h-4" /> : <Smartphone className="w-4 h-4" />}
                   </span>
                 </div>
@@ -1631,7 +1590,7 @@ export default function CheckoutClient() {
               </div>
 
               {bkashError && (
-                <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold leading-normal">
+                <div role="alert" className="p-3 bg-[#FBF3DF] border border-[#E0B04A]/50 text-[#8A6510] rounded-xl text-xs font-bold leading-normal">
                   {bkashError}
                 </div>
               )}
@@ -1651,7 +1610,7 @@ export default function CheckoutClient() {
                     value={bkashSenderNumber}
                     onChange={(e) => setBkashSenderNumber(e.target.value.replace(/\D/g, ''))}
                     placeholder="e.g. 017XXXXXXXX"
-                    className="w-full min-h-[44px] px-4 bg-stone-50 border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#E2136E] focus:border-transparent font-mono font-bold"
+                    className="w-full min-h-[44px] px-4 bg-[#FBF6E9] border border-[#E6D9AE] rounded-xl text-[#2B2112] focus:outline-none focus:ring-2 focus:ring-[#E2136E] focus:border-transparent font-serif font-bold"
                   />
                 </div>
 
@@ -1666,14 +1625,14 @@ export default function CheckoutClient() {
                     value={bkashTrxId}
                     onChange={(e) => setBkashTrxId(e.target.value.toUpperCase())}
                     placeholder="e.g. ABC123XYZ9"
-                    className="w-full min-h-[44px] px-4 bg-stone-50 border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#E2136E] focus:border-transparent font-mono font-bold uppercase"
+                    className="w-full min-h-[44px] px-4 bg-[#FBF6E9] border border-[#E6D9AE] rounded-xl text-[#2B2112] focus:outline-none focus:ring-2 focus:ring-[#E2136E] focus:border-transparent font-serif font-bold uppercase"
                   />
                 </div>
               </div>
             </div>
 
             {/* Modal Actions — sticky footer, full-width buttons on mobile */}
-            <div className="p-4 sm:p-6 bg-stone-50 border-t border-stone-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 text-xs shrink-0">
+            <div className="p-4 sm:p-6 bg-[#FBF6E9] border-t border-[#E6D9AE] flex flex-col-reverse sm:flex-row sm:justify-end gap-2 text-xs shrink-0">
               <button
                 type="button"
                 onClick={() => setIsBkashModalOpen(false)}
@@ -1703,9 +1662,9 @@ export default function CheckoutClient() {
           aria-label="Delivery and Order Policy"
           onClick={(e) => e.target === e.currentTarget && setIsPolicyModalOpen(false)}
         >
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-stone-200 max-w-xl w-full shadow-2xl overflow-hidden text-stone-900 flex flex-col max-h-[90vh]">
+          <div className="bg-white rounded-t-3xl sm:rounded-[20px] border border-[#E6D9AE] max-w-xl w-full shadow-2xl overflow-hidden text-[#2B2112] flex flex-col max-h-[90vh]">
             {/* Modal Header */}
-            <div className="bg-gradient-to-r from-[#A80C14] to-[#8C0A10] text-white p-4 sm:p-5 text-left relative shrink-0">
+            <div className="bg-gradient-to-r from-[#2B2112] to-[#3F3016] text-white p-4 sm:p-5 text-left relative shrink-0">
               <button
                 type="button"
                 onClick={() => setIsPolicyModalOpen(false)}
@@ -1719,10 +1678,10 @@ export default function CheckoutClient() {
                   <FileText className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-base sm:text-lg leading-tight">
+                  <h3 className="font-semibold text-base sm:text-lg leading-tight">
                     ডেলিভারি ও অর্ডার নিয়মাবলী
                   </h3>
-                  <p className="text-[11px] text-rose-100/90 font-medium">
+                  <p className="text-[11px] text-amber-100/90 font-medium">
                     Falak Closet — Order &amp; Delivery Policy
                   </p>
                 </div>
@@ -1734,44 +1693,44 @@ export default function CheckoutClient() {
 
               {/* 1. Cash on Delivery Condition */}
               <div className="space-y-2 pt-1 first:pt-0">
-                <div className="flex items-center gap-2 font-extrabold text-stone-900 text-sm">
-                  <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-2 font-semibold text-[#2B2112] text-sm">
+                  <span className="w-6 h-6 rounded-lg bg-[#FBF3DF] text-[#8A6510] text-xs flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-3.5 h-3.5" />
                   </span>
                   <span>ক্যাশ অন ডেলিভারি (Cash on Delivery)</span>
                 </div>
-                <div className="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl text-emerald-900 font-semibold leading-relaxed">
+                <div className="p-3 bg-[#FBF3DF]/70 border border-[#E0B04A]/50/80 rounded-2xl text-[#2B2112] font-semibold leading-relaxed">
                   ৮০% সফলভাবে ডেলিভারী নেওয়ার রেকর্ড থাকলে ক্যাশ অন ডেলিভারী পাবেন, না থাকলে ডেলিভারী চার্জ এডভান্স করে প্রোডাক্ট নিতে হবে।
                 </div>
               </div>
 
               {/* 2. Delivery Fee Rates */}
               <div className="space-y-2 pt-4">
-                <div className="flex items-center gap-2 font-extrabold text-stone-900 text-sm">
-                  <span className="w-6 h-6 rounded-lg bg-rose-100 text-[#A80C14] text-xs flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-2 font-semibold text-[#2B2112] text-sm">
+                  <span className="w-6 h-6 rounded-lg bg-[#FBF3DF] text-[#8A6510] text-xs flex items-center justify-center shrink-0">
                     <Truck className="w-3.5 h-3.5" />
                   </span>
                   <span>ডেলিভারি চার্জ (Delivery Charges)</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div className="p-3 bg-stone-50 border border-stone-200/80 rounded-2xl text-center space-y-0.5">
+                  <div className="p-3 bg-[#FBF6E9] border border-[#E6D9AE]/80 rounded-2xl text-center space-y-0.5">
                     <span className="block text-[10px] text-stone-500 font-semibold">ঢাকার মধ্যে</span>
-                    <span className="block font-black text-sm text-[#A80C14]">৳ ৮০</span>
+                    <span className="block font-black text-sm text-[#8A6510]">৳ ৮০</span>
                   </div>
-                  <div className="p-3 bg-stone-50 border border-stone-200/80 rounded-2xl text-center space-y-0.5">
+                  <div className="p-3 bg-[#FBF6E9] border border-[#E6D9AE]/80 rounded-2xl text-center space-y-0.5">
                     <span className="block text-[10px] text-stone-500 font-semibold">ঢাকার পাশ্ববর্তী এরিয়া</span>
-                    <span className="block font-black text-sm text-[#A80C14]">৳ ১০০</span>
+                    <span className="block font-black text-sm text-[#8A6510]">৳ ১০০</span>
                   </div>
-                  <div className="p-3 bg-stone-50 border border-stone-200/80 rounded-2xl text-center space-y-0.5">
+                  <div className="p-3 bg-[#FBF6E9] border border-[#E6D9AE]/80 rounded-2xl text-center space-y-0.5">
                     <span className="block text-[10px] text-stone-500 font-semibold">ঢাকার বাহিরে</span>
-                    <span className="block font-black text-sm text-[#A80C14]">৳ ১৫০</span>
+                    <span className="block font-black text-sm text-[#8A6510]">৳ ১৫০</span>
                   </div>
                 </div>
               </div>
 
               {/* 3. Order Confirmation & Delivery Process */}
               <div className="space-y-2 pt-4">
-                <div className="flex items-center gap-2 font-extrabold text-stone-900 text-sm">
+                <div className="flex items-center gap-2 font-semibold text-[#2B2112] text-sm">
                   <span className="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 text-xs flex items-center justify-center shrink-0">
                     <PhoneCall className="w-3.5 h-3.5" />
                   </span>
@@ -1779,23 +1738,23 @@ export default function CheckoutClient() {
                 </div>
                 <ul className="space-y-2 text-stone-700 font-medium pl-1">
                   <li className="flex items-start gap-2">
-                    <span className="text-[#A80C14] shrink-0 font-bold">•</span>
+                    <span className="text-[#8A6510] shrink-0 font-bold">•</span>
                     <span>নাম, ফোন নম্বর ও ঠিকানা দিয়ে অর্ডার কনফার্ম করুন।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#A80C14] shrink-0 font-bold">🍂</span>
+                    <span className="text-[#8A6510] shrink-0 font-bold">🍂</span>
                     <span>আমাদের সব পণ্যের দাম ফিক্সড।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#A80C14] shrink-0 font-bold">•</span>
+                    <span className="text-[#8A6510] shrink-0 font-bold">•</span>
                     <span>পেইজ থেকে কনফার্মেশন কল দেওয়া হবে। কনফার্মেশন কলটি রিসিভ করার পর পার্সেলটি পাঠানো হবে।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#A80C14] shrink-0 font-bold">•</span>
+                    <span className="text-[#8A6510] shrink-0 font-bold">•</span>
                     <span>কলে কনফার্ম করার পর অর্ডার ক্যান্সেল বা চেঞ্জ করা হয় না।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#A80C14] shrink-0 font-bold">•</span>
+                    <span className="text-[#8A6510] shrink-0 font-bold">•</span>
                     <span>কনফার্মেশন কল পাওয়ার পর ২-৩ দিনে পার্সেল পাবেন।</span>
                   </li>
                 </ul>
@@ -1803,7 +1762,7 @@ export default function CheckoutClient() {
 
               {/* 4. Color & Display Disclaimer */}
               <div className="space-y-2 pt-4">
-                <div className="flex items-center gap-2 font-extrabold text-stone-900 text-sm">
+                <div className="flex items-center gap-2 font-semibold text-[#2B2112] text-sm">
                   <span className="w-6 h-6 rounded-lg bg-purple-100 text-purple-800 text-xs flex items-center justify-center shrink-0">
                     <Palette className="w-3.5 h-3.5" />
                   </span>
@@ -1816,27 +1775,27 @@ export default function CheckoutClient() {
 
               {/* 5. Return & Parcel Checking Policy */}
               <div className="space-y-2 pt-4">
-                <div className="flex items-center gap-2 font-extrabold text-stone-900 text-sm">
-                  <span className="w-6 h-6 rounded-lg bg-rose-100 text-rose-800 text-xs flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-2 font-semibold text-[#2B2112] text-sm">
+                  <span className="w-6 h-6 rounded-lg bg-[#FBF3DF] text-[#8A6510] text-xs flex items-center justify-center shrink-0">
                     <RotateCcw className="w-3.5 h-3.5" />
                   </span>
                   <span>পার্সেল চেক ও রিটার্ন পলিসি</span>
                 </div>
                 <ul className="space-y-2 text-stone-700 font-medium pl-1">
                   <li className="flex items-start gap-2">
-                    <span className="text-[#A80C14] shrink-0 font-bold">•</span>
+                    <span className="text-[#8A6510] shrink-0 font-bold">•</span>
                     <span>ডেলিভারী ম্যানের সামনে পার্সেল চেক করে নিবেন।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#A80C14] shrink-0 font-bold">•</span>
+                    <span className="text-[#8A6510] shrink-0 font-bold">•</span>
                     <span>আমাদের পার্সেল রিটার্ন করতে হলে সম্পূর্ণ পার্সেল রিটার্ন করে দিবেন ডেলিভারী খরচ দিয়ে।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#A80C14] shrink-0 font-bold">•</span>
+                    <span className="text-[#8A6510] shrink-0 font-bold">•</span>
                     <span>আমাদের পেইজ থেকে কোনো পার্সিয়াল ডেলিভারী দেওয়া হয় না।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-[#A80C14] shrink-0 font-bold">•</span>
+                    <span className="text-[#8A6510] shrink-0 font-bold">•</span>
                     <span>পার্সেলটি রিসিভ করার পর আমাদের পেইজ থেকে রিটার্ন নেওয়া হয় না।</span>
                   </li>
                 </ul>
@@ -1844,8 +1803,8 @@ export default function CheckoutClient() {
 
               {/* Accordion showing verbatim full prompt message text */}
               <div className="pt-4">
-                <details className="bg-stone-50 border border-stone-200 rounded-2xl overflow-hidden group">
-                  <summary className="p-3 font-bold text-stone-700 text-[11px] cursor-pointer flex items-center justify-between group-open:border-b group-open:border-stone-200">
+                <details className="bg-[#FBF6E9] border border-[#E6D9AE] rounded-2xl overflow-hidden group">
+                  <summary className="p-3 font-bold text-stone-700 text-[11px] cursor-pointer flex items-center justify-between group-open:border-b group-open:border-[#E6D9AE]">
                     <span>মূল নোটিশের সম্পূর্ণ টেক্সট (Full Policy Text)</span>
                     <ChevronDown className="w-4 h-4 text-stone-400 group-open:rotate-180 transition-transform" />
                   </summary>
@@ -1858,11 +1817,11 @@ export default function CheckoutClient() {
             </div>
 
             {/* Modal Sticky Footer */}
-            <div className="p-4 bg-stone-50 border-t border-stone-200 flex justify-end shrink-0">
+            <div className="p-4 bg-[#FBF6E9] border-t border-[#E6D9AE] flex justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setIsPolicyModalOpen(false)}
-                className="w-full sm:w-auto min-h-[44px] px-6 bg-[#A80C14] hover:bg-[#8C0A10] active:scale-95 text-white font-extrabold text-xs rounded-xl transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+                className="w-full sm:w-auto min-h-[44px] px-6 bg-[#2B2112] hover:bg-[#3F3016] active:scale-95 text-white font-semibold text-xs rounded-xl transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>বুঝেছি, অর্ডার সম্পন্ন করুন</span>

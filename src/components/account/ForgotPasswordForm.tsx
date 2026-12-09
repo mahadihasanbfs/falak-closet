@@ -21,7 +21,7 @@ function StepIndicator({ step }: { step: 1 | 2 }) {
           {i > 0 && (
             <span
               className={`flex-1 h-0.5 rounded-full transition-colors ${
-                step > s.n - 1 ? 'bg-[#A80C14]' : 'bg-stone-200'
+                step > s.n - 1 ? 'bg-[#2B2112]' : 'bg-stone-200'
               }`}
             />
           )}
@@ -29,7 +29,7 @@ function StepIndicator({ step }: { step: 1 | 2 }) {
             <span
               className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black transition-all ${
                 step >= s.n
-                  ? 'bg-[#A80C14] text-white'
+                  ? 'bg-[#2B2112] text-white'
                   : 'bg-stone-100 text-stone-400 border border-stone-200'
               }`}
             >
@@ -37,7 +37,7 @@ function StepIndicator({ step }: { step: 1 | 2 }) {
             </span>
             <span
               className={`text-[10px] font-bold uppercase tracking-wide ${
-                step >= s.n ? 'text-[#A80C14]' : 'text-stone-400'
+                step >= s.n ? 'text-[#8A6510]' : 'text-stone-400'
               }`}
             >
               {s.label}
@@ -145,8 +145,8 @@ export function ForgotPasswordForm({ onShowFeedback, onSuccess }: ForgotPassword
 
       {/* Demo OTP hint */}
       {demoOtp && step === 2 && (
-        <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#FDF2F3] border border-[#F8D2D5] text-xs text-[#A80C14]">
-          <ShieldCheck className="w-4 h-4 shrink-0 text-[#A80C14]" />
+        <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#FFF9EA] border border-[#EBD9A0] text-xs text-[#8A6510]">
+          <ShieldCheck className="w-4 h-4 shrink-0 text-[#8A6510]" />
           <span className="flex-1">
             Demo OTP (SMS/Email):{' '}
             <strong className="font-mono tracking-widest text-sm">{demoOtp}</strong>
@@ -154,7 +154,7 @@ export function ForgotPasswordForm({ onShowFeedback, onSuccess }: ForgotPassword
           <button
             type="button"
             onClick={copyDemoOtp}
-            className="shrink-0 px-2.5 py-1 bg-white border border-[#F8D2D5] rounded-full text-[10px] font-bold text-[#A80C14] hover:bg-[#FDF2F3] transition-colors cursor-pointer flex items-center gap-1"
+            className="shrink-0 px-2.5 py-1 bg-white border border-[#EBD9A0] rounded-full text-[10px] font-bold text-[#8A6510] hover:bg-[#FFF9EA] transition-colors cursor-pointer flex items-center gap-1"
           >
             {copied ? <CheckCheck className="w-3 h-3" /> : null}
             {copied ? 'Copied' : 'Copy'}
@@ -206,7 +206,7 @@ export function ForgotPasswordForm({ onShowFeedback, onSuccess }: ForgotPassword
               setStep(1);
               setDemoOtp('');
             }}
-            className="w-full text-center text-[11px] text-stone-500 hover:text-[#A80C14] cursor-pointer transition-colors flex items-center justify-center gap-1"
+            className="w-full text-center text-[11px] text-stone-500 hover:text-[#8A6510] cursor-pointer transition-colors flex items-center justify-center gap-1"
           >
             <ChevronLeft className="w-3.5 h-3.5" /> Back to step 1
           </button>

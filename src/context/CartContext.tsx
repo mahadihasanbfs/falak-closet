@@ -200,6 +200,7 @@ export function CartProvider({
   initialAnnouncement?: Announcement | null;
 }) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
   const [promoNotice, setPromoNotice] = useState<string | null>(null);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -478,16 +479,22 @@ export function CartProvider({
       if (savedCoupon) setAppliedCoupon(JSON.parse(savedCoupon));
     } catch { }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCartHydrated(true);
+
     refreshOrdersFromApi();
     fetchDeliveryZones();
     fetchStoreSettings();
   }, []);
 
+  // Never save before the stored cart has been read back, or a reload (and React
+  // strict mode in dev) overwrites the saved cart with an empty one.
   useEffect(() => {
+    if (!cartHydrated) return;
     try {
       localStorage.setItem('falak_cart', JSON.stringify(cart));
     } catch { }
-  }, [cart]);
+  }, [cart, cartHydrated]);
 
   // Debounced DB cart sync — fires 1.5 s after the last cart mutation, only for signed-in users.
   const dbSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

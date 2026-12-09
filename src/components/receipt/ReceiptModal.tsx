@@ -137,7 +137,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
     <div id="receipt-portal">
       {/* ── Backdrop (screen only) ── */}
       <div
-        className="no-print fixed inset-0 z-[90] bg-[#0D153A]/60 backdrop-blur-[2px] animate-fade-in"
+        className="no-print fixed inset-0 z-[90] bg-[#2B2112]/60 backdrop-blur-[2px] animate-fade-in"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -170,7 +170,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#A80C14] hover:bg-[#8C0A10] text-white text-xs font-bold rounded-full shadow-md shadow-[#A80C14]/30 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#2B2112] hover:bg-[#3F3016] text-white text-xs font-bold rounded-full shadow-md shadow-[#2B2112]/30 transition-colors cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" /> Print Receipt
               </button>
@@ -183,12 +183,12 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
             className="w-full max-w-[800px] bg-white text-stone-900 shadow-2xl rounded-none print:shadow-none print:rounded-none print:max-w-none receipt-sheet"
           >
             {/* Letterhead */}
-            <div className="px-8 sm:px-10 pt-8 pb-5 border-b-2 border-[#0D153A] flex items-start justify-between gap-4">
+            <div className="px-8 sm:px-10 pt-8 pb-5 border-b-2 border-[#2B2112] flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="font-serif font-black text-2xl sm:text-[28px] leading-none text-[#0D153A] tracking-tight">
+                <p className="font-serif font-black text-2xl sm:text-[28px] leading-none text-[#2B2112] tracking-tight">
                   Falak Closet
                 </p>
-                <p className="text-[10px] uppercase tracking-[0.25em] text-[#A80C14] font-bold mt-1.5">
+                <p className="text-[10px] uppercase tracking-[0.25em] text-[#8A6510] font-bold mt-1.5">
                   Premium Modest Fashion
                 </p>
                 <p className="text-[10px] text-stone-500 mt-2 leading-relaxed max-w-[300px]">
@@ -196,11 +196,11 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <p className="font-serif font-extrabold text-xl sm:text-2xl text-[#0D153A] uppercase tracking-wide">
+                <p className="font-serif font-extrabold text-xl sm:text-2xl text-[#2B2112] uppercase tracking-wide">
                   Invoice
                 </p>
                 <p className="text-[10px] text-stone-500 mt-0.5">/ Order Receipt</p>
-                <p className="mt-3 text-[11px] font-mono font-bold text-[#0D153A]">#{order.id}</p>
+                <p className="mt-3 text-[11px] font-mono font-bold text-[#2B2112]">#{order.id}</p>
                 <p className="text-[10px] text-stone-500">{formatDate(order.date)}</p>
               </div>
             </div>
@@ -209,19 +209,19 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
             <div className="grid grid-cols-3 divide-x divide-stone-200 border-b border-stone-200 text-center">
               <div className="py-3 px-2">
                 <p className="text-[9px] uppercase tracking-widest text-stone-400 font-bold">Order Status</p>
-                <p className={`text-[11px] font-black mt-1 tracking-wide ${order.status === 'Cancelled' ? 'text-rose-600' : 'text-[#0D153A]'}`}>
+                <p className={`text-[11px] font-black mt-1 tracking-wide ${order.status === 'Cancelled' ? 'text-rose-600' : 'text-[#2B2112]'}`}>
                   {statusLabel(order.status)}
                 </p>
               </div>
               <div className="py-3 px-2">
                 <p className="text-[9px] uppercase tracking-widest text-stone-400 font-bold">Courier Tracking</p>
-                <p className="text-[11px] font-mono font-bold mt-1 text-[#0D153A]">
+                <p className="text-[11px] font-mono font-bold mt-1 text-[#2B2112]">
                   {order.trackingNumber || '—'}
                 </p>
               </div>
               <div className="py-3 px-2">
                 <p className="text-[9px] uppercase tracking-widest text-stone-400 font-bold">Est. Delivery</p>
-                <p className="text-[11px] font-bold mt-1 text-[#0D153A]">
+                <p className="text-[11px] font-bold mt-1 text-[#2B2112]">
                   {order.estimatedDelivery || '2-3 Business Days'}
                 </p>
               </div>
@@ -234,7 +234,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                   Billed / Shipped To
                 </p>
                 <div className="text-[11px] leading-relaxed text-stone-700 space-y-0.5">
-                  <p className="font-bold text-[13px] text-[#0D153A]">{sh.fullName || 'Valued Client'}</p>
+                  <p className="font-bold text-[13px] text-[#2B2112]">{sh.fullName || 'Valued Client'}</p>
                   <p className="font-mono">{sh.phone || 'N/A'}</p>
                   {(sh.fullAddress || sh.street) && <p>{sh.fullAddress || sh.street}</p>}
                   <p>
@@ -249,7 +249,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                 <div className="text-[11px] leading-relaxed text-stone-700 space-y-0.5 sm:ml-auto sm:max-w-[240px]">
                   <p>
                     <span className="text-stone-400">Method: </span>
-                    <span className="font-bold text-[#0D153A]">
+                    <span className="font-bold text-[#2B2112]">
                       {order.paymentMethod || 'Cash on Delivery (COD)'}
                     </span>
                   </p>
@@ -276,7 +276,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                   {order.promoCode && (
                     <p>
                       <span className="text-stone-400">Coupon: </span>
-                      <span className="font-mono font-bold text-[#0D153A]">{order.promoCode}</span>
+                      <span className="font-mono font-bold text-[#2B2112]">{order.promoCode}</span>
                     </p>
                   )}
                 </div>
@@ -287,7 +287,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
             <div className="px-8 sm:px-10 py-5">
               <table className="w-full text-[11px] border-collapse">
                 <thead>
-                  <tr className="bg-[#0D153A] text-white">
+                  <tr className="bg-[#2B2112] text-white">
                     <th className="text-left font-bold uppercase tracking-wider text-[9px] py-2.5 pl-3 pr-2 rounded-l-md">
                       Item
                     </th>
@@ -308,7 +308,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                     return (
                       <tr key={i} className="border-b border-stone-100">
                         <td className="py-2.5 pl-3 pr-2">
-                          <p className="font-bold text-[#0D153A] leading-snug">{itemName}</p>
+                          <p className="font-bold text-[#2B2112] leading-snug">{itemName}</p>
                           {(item.selectedColor || item.selectedSize) && (
                             <div className="flex items-center gap-1.5 text-[9px] text-stone-500 mt-0.5">
                               {item.selectedColor && (
@@ -334,7 +334,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                         <td className="text-right py-2.5 px-2 font-mono text-stone-600">
                           {formatCurrency(unitPrice)}
                         </td>
-                        <td className="text-right py-2.5 pl-2 pr-3 font-mono font-bold text-[#0D153A]">
+                        <td className="text-right py-2.5 pl-2 pr-3 font-mono font-bold text-[#2B2112]">
                           {formatCurrency(unitPrice * item.quantity)}
                         </td>
                       </tr>
@@ -362,9 +362,9 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                       {order.shippingFee === 0 ? 'FREE' : formatCurrency(order.shippingFee ?? 60)}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center border-t-2 border-[#0D153A] pt-2 mt-1.5">
-                    <span className="font-black text-[13px] text-[#0D153A] uppercase tracking-wide">Total Paid</span>
-                    <span className="font-mono font-black text-lg text-[#0D153A]">
+                  <div className="flex justify-between items-center border-t-2 border-[#2B2112] pt-2 mt-1.5">
+                    <span className="font-black text-[13px] text-[#2B2112] uppercase tracking-wide">Total Paid</span>
+                    <span className="font-mono font-black text-lg text-[#2B2112]">
                       {formatCurrency(order.total)}
                     </span>
                   </div>
@@ -378,7 +378,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
                   {/* Left / Center Info & Return Policy */}
                   <div className="sm:col-span-2 text-left space-y-1.5">
-                    <p className="text-[11px] font-bold text-[#0D153A]">
+                    <p className="text-[11px] font-bold text-[#2B2112]">
                       Thank you for shopping with Falak Closet!
                     </p>
                     <p className="text-[9.5px] text-stone-600 leading-relaxed">
@@ -393,7 +393,7 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                         href="/returns"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#A80C14] hover:text-[#8C0A10] font-bold underline inline-flex items-center gap-1 transition-colors"
+                        className="text-[#8A6510] hover:text-[#3F3016] font-bold underline inline-flex items-center gap-1 transition-colors"
                       >
                         <span>Return & Exchange Policy</span>
                         <ExternalLink className="w-3 h-3 no-print" />
@@ -410,11 +410,11 @@ export function ReceiptModal({ order, onClose }: ReceiptModalProps) {
                         size={72}
                         level="M"
                         includeMargin={false}
-                        className="w-18 h-18 text-[#0D153A]"
+                        className="w-18 h-18 text-[#2B2112]"
                       />
                     </div>
-                    <p className="text-[9.5px] font-bold text-[#0D153A] mt-1 flex items-center justify-center sm:justify-end gap-1">
-                      <QrCode className="w-3 h-3 text-[#A80C14]" />
+                    <p className="text-[9.5px] font-bold text-[#2B2112] mt-1 flex items-center justify-center sm:justify-end gap-1">
+                      <QrCode className="w-3 h-3 text-[#8A6510]" />
                       Scan to Track Order
                     </p>
                     <p className="text-[8px] text-stone-400 font-mono mt-0.5">

@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Check, Loader2, Minus, Plus, Receipt, Search, ShoppingBag, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, Banknote, Check, CreditCard, Loader2, MapPin, Minus, Pause, Plus, Search, ShoppingBag, Smartphone, Trash2, Truck, UserPlus, X } from 'lucide-react';
+import { parseAddressLocation } from '@/lib/shipping/addressParser';
 import { SmartImage } from '@/components/ui/SmartImage';
 import { formatCurrency, getProductVariationColorHex, getProductVariationImage } from '@/lib/utils';
 import {
@@ -30,6 +31,8 @@ export interface TicketForm {
   pay: PayMethod;
   tendered: number;
   status: 'Processing' | 'Pending' | 'Confirmed';
+  /** true once the cashier picked the delivery charge by hand (stops auto-detect) */
+  feeManual: boolean;
 }
 
 export interface CustomerHit {
@@ -92,7 +95,8 @@ export function TicketPane({
   onPickCustomer,
   isNewCustomer,
   onSaveCustomer,
-  savingCustomer
+  savingCustomer,
+  onAddCustomer
 }: {
   ticketId: string;
   lines: TicketLine[];
@@ -121,40 +125,58 @@ export function TicketPane({
   isNewCustomer: boolean;
   onSaveCustomer: () => void;
   savingCustomer: boolean;
+  onAddCustomer: (d: { name: string; phone: string; email: string; district: string; address: string }) => Promise<string | null>;
 }) {
   const delivery = form.mode === 'delivery';
   const payOptions = PAYMENTS.filter((p) => (p.deliveryOnly ? delivery : true));
   const cash = form.pay === 'cash';
   const change = cash ? (form.tendered > 0 ? form.tendered : totals.total) - totals.total : 0;
   const short = cash && form.tendered > 0 && form.tendered < totals.total;
+  const [addOpen, setAddOpen] = React.useState(false);
+  const loc = React.useMemo(() => parseAddressLocation(delivery ? form.address : ''), [delivery, form.address]);
+  const [dlg, setDlg] = React.useState({ name: '', phone: '', email: '', district: 'Dhaka', address: '' });
+  const [dlgErr, setDlgErr] = React.useState<string | null>(null);
+  const [dlgSaving, setDlgSaving] = React.useState(false);
+  const submitDlg = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDlgErr(null);
+    setDlgSaving(true);
+    const err = await onAddCustomer(dlg);
+    setDlgSaving(false);
+    if (err) return setDlgErr(err);
+    setAddOpen(false);
+    setDlg({ name: '', phone: '', email: '', district: 'Dhaka', address: '' });
+  };
+  const payIcon = { cash: Banknote, card: CreditCard, bkash: Smartphone, cod: Truck } as const;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-stone-200 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-5 py-4">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-stone-900">Ticket</h3>
-          <p className="truncate font-mono text-xs text-stone-400">#{ticketId}</p>
+          <h3 className="font-serif text-xl font-bold text-stone-900">Order List</h3>
+          <p className="truncate text-xs text-stone-500">Transaction ID: <span className="font-mono">#{ticketId}</span></p>
         </div>
-        <div className="flex items-center gap-1">
-          <button onClick={onHold} disabled={lines.length === 0} title="Hold this ticket (F4)" className="h-9 rounded-lg px-3 text-sm font-medium text-stone-600 hover:bg-stone-100 disabled:opacity-35 cursor-pointer">
-            Hold
+        {showClose && onClose && (
+          <button onClick={onClose} aria-label="Back to products" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stone-900 text-white lg:hidden cursor-pointer">
+            <X className="h-4 w-4" />
           </button>
-          <button onClick={onClear} disabled={lines.length === 0} title="Clear ticket" className="h-9 rounded-lg px-3 text-sm font-medium text-stone-600 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-35 cursor-pointer">
-            Clear
-          </button>
-          {showClose && onClose && (
-            <button onClick={onClose} aria-label="Back to products" className="ml-1 flex h-9 w-9 items-center justify-center rounded-lg bg-stone-900 text-white lg:hidden cursor-pointer">
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {/* ── Customer ── */}
-        <section aria-label="Customer" className="border-b border-stone-200 px-5 py-4">
-          <p className={eyebrow}>Customer {!delivery && <span className="normal-case tracking-normal">· optional</span>}</p>
+        <section aria-label="Customer" className="border-b border-stone-200 bg-stone-50/60 px-5 py-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-stone-900">Customer</p>
+            {!linked && (
+              <button type="button" onClick={() => { setDlgErr(null); setAddOpen(true); }} className="flex h-8 items-center gap-1.5 rounded-lg bg-stone-900 px-3 text-xs font-semibold text-white hover:bg-[#9B050B] cursor-pointer">
+                <UserPlus className="h-3.5 w-3.5" />
+                Add customer
+              </button>
+            )}
+          </div>
+          <p className="mt-0.5 text-[11px] text-stone-400">{delivery ? <span className="text-rose-600">Name, phone &amp; address required for delivery</span> : 'Optional — leave as walk-in'}</p>
 
           {linked ? (
             <div className="mt-3">
@@ -173,18 +195,6 @@ export function TicketPane({
                 <p className="mt-3 flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
                   <AlertTriangle className="h-4 w-4 shrink-0" /> Blocked in your security list.
                 </p>
-              )}
-              {delivery && (
-                <div className="mt-3 grid grid-cols-5 gap-2">
-                  <select aria-label="District" value={form.district} onChange={(e) => setForm({ district: e.target.value })} className={`${input} col-span-2 cursor-pointer`}>
-                    {DISTRICTS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                  <input aria-label="Delivery address" value={form.address} onChange={(e) => setForm({ address: e.target.value })} placeholder="House, road, area" className={`${input} col-span-3`} />
-                </div>
               )}
             </div>
           ) : (
@@ -228,18 +238,6 @@ export function TicketPane({
                     <UserPlus className="h-3.5 w-3.5" /> New customer — <span className="font-mono">{form.phone.trim()}</span>
                   </p>
                   <input aria-label="Customer name" value={form.name} onChange={(e) => setForm({ name: e.target.value })} placeholder={delivery ? 'Customer name *' : 'Name (optional)'} className={input} />
-                  {delivery && (
-                    <div className="grid grid-cols-5 gap-2">
-                      <select aria-label="District" value={form.district} onChange={(e) => setForm({ district: e.target.value })} className={`${input} col-span-2 cursor-pointer`}>
-                        {DISTRICTS.map((d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
-                      <input aria-label="Delivery address" value={form.address} onChange={(e) => setForm({ address: e.target.value })} placeholder="House, road, area *" className={`${input} col-span-3`} />
-                    </div>
-                  )}
                   <button onClick={onSaveCustomer} disabled={savingCustomer || !form.name.trim()} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white text-sm font-medium text-stone-800 hover:border-stone-900 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer">
                     {savingCustomer ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                     Save customer
@@ -247,7 +245,7 @@ export function TicketPane({
                   <p className="text-[11px] text-stone-400">Saved automatically when you charge the sale too.</p>
                 </div>
               ) : (
-                query.trim().length === 0 && <p className="mt-2 text-xs text-stone-400">Leave empty for a walk-in sale.</p>
+                null
               )}
             </div>
           )}
@@ -255,15 +253,18 @@ export function TicketPane({
 
         {/* ── Items ── */}
         <section aria-label="Items" className="px-5 py-4">
-          <p className={`${eyebrow} flex items-center justify-between`}>
-            <span>Items</span>
-            <span className="font-mono normal-case tracking-normal">{totals.pieces} pc</span>
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <span className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white">Product added: {totals.pieces}</span>
+            <button onClick={onClear} disabled={lines.length === 0} className="flex h-8 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-35 cursor-pointer">
+              <Trash2 className="h-3.5 w-3.5" /> Clear all
+            </button>
+          </div>
+          <p className={`${eyebrow} mt-4`}>Products</p>
 
           {lines.length === 0 ? (
-            <div className="py-12 text-center">
-              <ShoppingBag className="mx-auto h-7 w-7 text-stone-300" strokeWidth={1.25} />
-              <p className="mt-3 text-sm text-stone-500">Tap a product or scan a SKU.</p>
+            <div className="py-6 text-center">
+              <ShoppingBag className="mx-auto h-6 w-6 text-stone-300" strokeWidth={1.25} />
+              <p className="mt-2 text-sm text-stone-500">Tap a product or scan a SKU.</p>
             </div>
           ) : (
             <ul className="mt-2 divide-y divide-stone-100">
@@ -307,100 +308,140 @@ export function TicketPane({
           )}
         </section>
 
-        {/* ── Payment (scrolls with the ticket, so it never hides the items) ── */}
-        <section aria-label="Payment" className="space-y-3.5 border-t border-stone-200 px-5 py-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm text-stone-600">Discount</span>
-          <div className="flex items-center gap-2">
-            <div className="flex overflow-hidden rounded-lg border border-stone-200">
-              {(['amount', 'percent'] as const).map((m) => (
-                <button key={m} onClick={() => setForm({ discountMode: m })} aria-pressed={form.discountMode === m} className={`h-10 w-10 text-sm font-semibold cursor-pointer ${form.discountMode === m ? 'bg-stone-900 text-white' : 'text-stone-500 hover:bg-stone-50'}`}>
-                  {m === 'amount' ? '৳' : '%'}
-                </button>
-              ))}
-            </div>
-            <input
-              value={form.discountValue || ''}
-              onChange={(e) => setForm({ discountValue: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })}
-              inputMode="decimal"
-              placeholder="0"
-              aria-label="Discount value"
-              className={`${input} h-10 w-24 text-right font-mono`}
-            />
-          </div>
-        </div>
-
+        {/* ── Delivery details ── */}
         {delivery && (
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-stone-600">Delivery</span>
-            <div className="flex items-center gap-2">
-              <select
-                aria-label="Delivery charge"
-                value={form.feeId}
-                onChange={(e) => setForm({ feeId: e.target.value })}
-                className={`${input} h-10 w-auto min-w-[10.5rem] cursor-pointer`}
-              >
-                {DELIVERY_PRESETS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.label} · ৳{d.fee}
-                  </option>
-                ))}
-                <option value="custom">Custom…</option>
-              </select>
-              {form.feeId === 'custom' && <input value={form.customFee || ''} onChange={(e) => setForm({ customFee: Number(e.target.value.replace(/\D/g, '')) || 0 })} inputMode="numeric" placeholder="৳" aria-label="Custom delivery charge" className={`${input} h-10 w-20 text-right font-mono`} />}
-            </div>
-          </div>
-        )}
-
-        <div>
-          <p className="mb-2 text-sm text-stone-600">Payment</p>
-          <div className={`grid gap-1.5 rounded-xl bg-stone-100 p-1 ${payOptions.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
-            {payOptions.map((p) => (
-              <button key={p.id} onClick={() => setForm({ pay: p.id })} aria-pressed={form.pay === p.id} className={`h-10 rounded-lg px-1 text-xs font-semibold leading-tight transition-all cursor-pointer ${form.pay === p.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800'}`}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {cash && totals.total > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="pos-tendered" className="text-sm text-stone-600">Cash received</label>
-              <input id="pos-tendered" value={form.tendered || ''} onChange={(e) => setForm({ tendered: Number(e.target.value.replace(/\D/g, '')) || 0 })} inputMode="numeric" placeholder={String(totals.total)} className={`${input} h-10 w-32 text-right font-mono`} />
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-1.5">
-              <button onClick={() => setForm({ tendered: totals.total })} className="h-8 rounded-full border border-stone-200 px-3 text-xs font-medium text-stone-600 hover:border-stone-900 cursor-pointer">Exact</button>
-              {cashSuggestions(totals.total).map((n) => (
-                <button key={n} onClick={() => setForm({ tendered: n })} className="h-8 rounded-full border border-stone-200 px-3 font-mono text-xs font-medium text-stone-600 hover:border-stone-900 cursor-pointer">
-                  {n.toLocaleString('en-IN')}
-                </button>
+          <section aria-label="Delivery details" className="space-y-3 border-t border-stone-200 px-5 py-4">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-stone-900">
+              <MapPin className="h-4 w-4 text-[#9B050B]" /> Delivery location
+            </p>
+            <textarea
+              aria-label="Delivery address"
+              rows={2}
+              value={form.address}
+              onChange={(e) => {
+                const address = e.target.value;
+                const l = parseAddressLocation(address);
+                // Auto-pick district + delivery charge until the cashier overrides it.
+                if (!form.feeManual && l.isRecognized) {
+                  setForm({ address, district: l.districtNameEn || form.district, feeId: l.tier === 'dhaka_core' ? 'inside' : l.tier === 'dhaka_subarea' ? 'sub' : 'outside' });
+                } else setForm({ address });
+              }}
+              placeholder="House, road, area, thana, district"
+              className="w-full resize-none rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder-stone-400 transition-colors focus:border-stone-900 focus:outline-none sm:text-sm"
+            />
+            {form.address.trim().length >= 3 &&
+              (loc.isRecognized ? (
+                <p className="flex items-start gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {[loc.thanaNameEn, loc.districtNameEn, loc.divisionNameEn].filter((v, i, arr) => v && arr.indexOf(v) === i).join(', ')} —{' '}
+                    {loc.tier === 'dhaka_core' ? 'Inside Dhaka' : loc.tier === 'dhaka_subarea' ? 'Dhaka sub-area' : 'Outside Dhaka'}
+                  </span>
+                </p>
+              ) : (
+                <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Area not recognised — add thana / district, or pick the delivery charge below.
+                </p>
               ))}
-            </div>
-            {form.tendered > 0 && (
-              <p className={`flex justify-between text-sm font-semibold ${short ? 'text-rose-600' : 'text-emerald-700'}`}>
-                <span>{short ? 'Short by' : 'Change'}</span>
-                <span className="font-mono">{formatCurrency(Math.abs(short ? totals.total - form.tendered : Math.max(0, change)))}</span>
+            <select aria-label="District" value={form.district} onChange={(e) => setForm({ district: e.target.value })} className={`${input} cursor-pointer`}>
+              {(DISTRICTS.includes(form.district) ? DISTRICTS : [form.district, ...DISTRICTS]).map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+            <div>
+              <p className="mb-1.5 flex items-center justify-between text-xs font-medium text-stone-600">
+                <span>Delivery charge</span>
+                <span className="font-mono font-semibold text-stone-900">{deliveryFee === 0 ? 'Free' : formatCurrency(deliveryFee)}</span>
               </p>
+              <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Delivery charge">
+                {([...DELIVERY_PRESETS.map((d) => ({ id: d.id as string, label: d.label.replace('Dhaka sub-area', 'Sub-area').replace('Inside Dhaka', 'Inside').replace('Outside Dhaka', 'Outside'), fee: `৳${d.fee}` })), { id: 'custom', label: 'Custom', fee: '…' }]).map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    aria-pressed={form.feeId === d.id}
+                    onClick={() => setForm({ feeId: d.id, feeManual: true })}
+                    className={`flex h-12 flex-col items-center justify-center rounded-xl border text-[11px] font-semibold leading-tight transition-all cursor-pointer ${form.feeId === d.id ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-900'}`}
+                  >
+                    <span>{d.label}</span>
+                    <span className="font-mono opacity-80">{d.fee}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {form.feeId === 'custom' && (
+              <input value={form.customFee || ''} onChange={(e) => setForm({ customFee: Number(e.target.value.replace(/\D/g, '')) || 0 })} inputMode="numeric" placeholder="Custom delivery charge ৳" aria-label="Custom delivery charge" className={`${input} font-mono`} />
             )}
-          </div>
+            {form.pay === 'cod' && (
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="pos-status" className="text-sm text-stone-600">Order status</label>
+                <select id="pos-status" value={form.status} onChange={(e) => setForm({ status: e.target.value as TicketForm['status'] })} className={`${input} h-10 w-auto cursor-pointer`}>
+                  <option value="Processing">Processing</option>
+                  <option value="Confirmed">Confirmed</option>
+                  <option value="Pending">Pending</option>
+                </select>
+              </div>
+            )}
+          </section>
         )}
 
-        {delivery && form.pay === 'cod' && (
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="pos-status" className="text-sm text-stone-600">Order status</label>
-            <select id="pos-status" value={form.status} onChange={(e) => setForm({ status: e.target.value as TicketForm['status'] })} className={`${input} h-10 w-auto cursor-pointer`}>
-              <option value="Processing">Processing</option>
-              <option value="Confirmed">Confirmed</option>
-              <option value="Pending">Pending</option>
-            </select>
+        {/* ── Discount / shipping / payment ── */}
+        <section aria-label="Payment" className="space-y-4 border-t border-stone-200 px-5 py-4">
+          <div className="grid grid-cols-1 gap-3">
+            <div>
+              <label htmlFor="pos-discount" className="mb-1.5 flex items-center justify-between text-xs font-medium text-stone-600">
+                <span>Discount</span>
+                <span className="flex overflow-hidden rounded-md border border-stone-200">
+                  {(['amount', 'percent'] as const).map((m) => (
+                    <button key={m} type="button" onClick={() => setForm({ discountMode: m })} aria-pressed={form.discountMode === m} className={`h-6 w-7 text-xs font-semibold cursor-pointer ${form.discountMode === m ? 'bg-stone-900 text-white' : 'text-stone-500 hover:bg-stone-50'}`}>
+                      {m === 'amount' ? '৳' : '%'}
+                    </button>
+                  ))}
+                </span>
+              </label>
+              <input id="pos-discount" value={form.discountValue || ''} onChange={(e) => setForm({ discountValue: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} inputMode="decimal" placeholder="Discount" aria-label="Discount value" className={`${input} font-mono`} />
+            </div>
           </div>
-        )}
+
+          <div>
+            <p className="mb-2 text-sm font-semibold text-stone-900">Payment Method</p>
+            <div className={`grid gap-2 ${payOptions.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+              {payOptions.map((p) => {
+                const Icon = payIcon[p.id];
+                const on = form.pay === p.id;
+                return (
+                  <button key={p.id} type="button" onClick={() => setForm({ pay: p.id })} aria-pressed={on} className={`flex h-16 flex-col items-center justify-center gap-1 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${on ? 'border-stone-900 bg-stone-900 text-white shadow-sm' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-900'}`}>
+                    <Icon className="h-5 w-5" strokeWidth={1.75} />
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {cash && totals.total > 0 && (
+            <div className="space-y-2">
+              <input id="pos-tendered" value={form.tendered || ''} onChange={(e) => setForm({ tendered: Number(e.target.value.replace(/\D/g, '')) || 0 })} inputMode="numeric" placeholder={`Amount received (${totals.total})`} aria-label="Cash received" className={`${input} font-mono`} />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button onClick={() => setForm({ tendered: totals.total })} className="h-8 rounded-full border border-stone-200 px-3 text-xs font-medium text-stone-600 hover:border-stone-900 cursor-pointer">Exact</button>
+                {cashSuggestions(totals.total).map((n) => (
+                  <button key={n} onClick={() => setForm({ tendered: n })} className="h-8 rounded-full border border-stone-200 px-3 font-mono text-xs font-medium text-stone-600 hover:border-stone-900 cursor-pointer">
+                    {n.toLocaleString('en-IN')}
+                  </button>
+                ))}
+              </div>
+              <p className={`text-sm font-semibold ${short ? 'text-rose-600' : 'text-stone-700'}`}>
+                {short ? 'Short by: ' : 'Return Amount: '}
+                <span className="font-mono">{formatCurrency(short ? totals.total - form.tendered : Math.max(0, change))}</span>
+              </p>
+            </div>
+          )}
 
         </section>
       </div>
 
-      {/* ── Total + charge: the only thing pinned to the bottom ── */}
+      {/* ── Total + actions: pinned to the bottom ── */}
       <div className="space-y-3 border-t border-stone-200 bg-white px-5 pb-[calc(14px+env(safe-area-inset-bottom))] pt-3.5">
         <div className="flex items-end justify-between gap-4">
           <div className="space-y-0.5 text-xs text-stone-500">
@@ -408,9 +449,9 @@ export function TicketPane({
               {totals.pieces} item{totals.pieces === 1 ? '' : 's'} · {formatCurrency(totals.subtotal)}
             </p>
             {totals.discount > 0 && <p className="text-emerald-700">Discount −{formatCurrency(totals.discount)}</p>}
-            {delivery && <p>Delivery {deliveryFee === 0 ? 'free' : formatCurrency(deliveryFee)}</p>}
+            {delivery && totals.pieces > 0 && <p>Delivery {deliveryFee === 0 ? 'free' : formatCurrency(deliveryFee)}</p>}
           </div>
-          <p className="font-serif text-3xl font-bold leading-none tabular-nums text-stone-900">{formatCurrency(totals.total)}</p>
+          <p className="font-serif text-3xl font-bold leading-none tabular-nums text-stone-900">{formatCurrency(totals.pieces === 0 ? 0 : totals.total)}</p>
         </div>
 
         {error && (
@@ -419,16 +460,79 @@ export function TicketPane({
           </p>
         )}
 
-        <button
-          onClick={onCharge}
-          disabled={submitting || disabledReason !== null}
-          title="Charge (F8)"
-          className="flex h-14 w-full items-center justify-center gap-2.5 rounded-xl bg-[#9B050B] text-base font-semibold text-white transition-colors hover:bg-[#800409] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400 cursor-pointer"
-        >
-          {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Receipt className="h-5 w-5" />}
-          {submitting ? 'Saving order…' : disabledReason ?? `Charge ${formatCurrency(totals.total)}`}
-        </button>
+        <div className="grid grid-cols-[1fr_1fr_1.5fr] gap-2">
+          <button onClick={onHold} disabled={lines.length === 0} title="Hold this ticket (F4)" className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-stone-900 text-sm font-semibold text-white hover:bg-stone-700 disabled:opacity-35 cursor-pointer">
+            <Pause className="h-4 w-4" /> Hold
+          </button>
+          <button onClick={onClear} disabled={lines.length === 0} title="Void this ticket" className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-rose-600 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-35 cursor-pointer">
+            <Trash2 className="h-4 w-4" /> Void
+          </button>
+          <button
+            onClick={onCharge}
+            disabled={submitting || disabledReason !== null}
+            title="Payment (F8)"
+            className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#9B050B] text-sm font-semibold text-white transition-colors hover:bg-[#800409] disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400 cursor-pointer"
+          >
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Banknote className="h-4 w-4" />}
+            {submitting ? 'Saving…' : disabledReason ?? 'Payment'}
+          </button>
+        </div>
       </div>
+      {addOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="Add customer" onClick={() => setAddOpen(false)}>
+          <form onSubmit={submitDlg} onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-5 flex items-center justify-between">
+              <h4 className="font-serif text-xl font-bold text-stone-900">Add Customer</h4>
+              <button type="button" onClick={() => setAddOpen(false)} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 cursor-pointer">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-3.5">
+              <label className="block text-sm font-medium text-stone-700">
+                Name *
+                <input required autoFocus value={dlg.name} onChange={(e) => setDlg({ ...dlg, name: e.target.value })} placeholder="Customer name" className={`${input} mt-1.5`} />
+              </label>
+              <label className="block text-sm font-medium text-stone-700">
+                Phone *
+                <input required inputMode="tel" value={dlg.phone} onChange={(e) => setDlg({ ...dlg, phone: e.target.value })} placeholder="01XXXXXXXXX" className={`${input} mt-1.5 font-mono`} />
+              </label>
+              <label className="block text-sm font-medium text-stone-700">
+                Email
+                <input type="email" value={dlg.email} onChange={(e) => setDlg({ ...dlg, email: e.target.value })} placeholder="Email address (optional)" className={`${input} mt-1.5`} />
+              </label>
+              <div className="grid grid-cols-5 gap-2">
+                <label className="col-span-2 block text-sm font-medium text-stone-700">
+                  District
+                  <select value={dlg.district} onChange={(e) => setDlg({ ...dlg, district: e.target.value })} className={`${input} mt-1.5 cursor-pointer`}>
+                    {DISTRICTS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="col-span-3 block text-sm font-medium text-stone-700">
+                  Address
+                  <input value={dlg.address} onChange={(e) => setDlg({ ...dlg, address: e.target.value })} placeholder="House, road, area" className={`${input} mt-1.5`} />
+                </label>
+              </div>
+            </div>
+            {dlgErr && (
+              <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-800">
+                {dlgErr}
+              </p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setAddOpen(false)} className="h-11 rounded-xl border border-stone-300 px-5 text-sm font-medium text-stone-700 hover:border-stone-900 cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" disabled={dlgSaving} className="flex h-11 items-center gap-2 rounded-xl bg-[#9B050B] px-6 text-sm font-semibold text-white hover:bg-[#800409] disabled:opacity-50 cursor-pointer">
+                {dlgSaving && <Loader2 className="h-4 w-4 animate-spin" />} Save
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

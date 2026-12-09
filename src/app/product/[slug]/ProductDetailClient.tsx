@@ -39,7 +39,9 @@ import { ProductZoomModal } from '@/components/product/ProductZoomModal';
 import { ProductVariationsGrid, type VariationDisplayItem } from '@/components/product/ProductVariationsGrid';
 import { ProductSummarySidebar } from '@/components/product/ProductSummarySidebar';
 import { ProductGallery } from '@/components/product/ProductGallery';
+import { MobileQuickBuy } from '@/components/product/MobileQuickBuy';
 import { MobileProductBottomBar } from '@/components/product/MobileProductBottomBar';
+import { MobileCartBar } from '@/components/product/MobileCartBar';
 import { PurchasePanel } from '@/components/product/PurchasePanel';
 import { useProductSelection } from '@/components/product/useProductSelection';
 import { AuthModal } from '@/components/ui/AuthModal';
@@ -72,7 +74,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
   const colorQueryParam = searchParams.get('color');
   const sizeQueryParam = searchParams.get('size');
   const router = useRouter();
-  const { addToCart, toggleWishlist, isInWishlist, products, user, isAuthenticated } = useCart();
+  const { cart, addToCart, toggleWishlist, isInWishlist, products, user, isAuthenticated } = useCart();
   const { trackEvent } = useAnalytics();
   const { showToast } = useToast();
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -86,6 +88,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     const found = products?.find((p) => p.id === initialProduct?.id || p.slug === initialProduct?.slug);
     return found ? { ...initialProduct, ...found } : initialProduct;
   }, [products, initialProduct]);
+  const inCart = cart.some((i) => i.product?.id === product?.id);
 
   // Selectable colors must come from VALID variations — storefront-visible,
   // with BOTH a color and a size — deduplicated (case/whitespace-insensitive).
@@ -143,7 +146,12 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
       const matchedVar = product?.variations?.find((v) => !v.isHidden && v.colorName.toLowerCase() === colorQueryParam.toLowerCase());
       if (matchedVar) return matchedVar.colorName;
     }
-    return colorsList[0]?.name || 'Standard';
+    // Default to the first color that still has stock, so the buyer never
+    // lands on a "Sold out" dead end.
+    const inStock = colorsList.find((c) =>
+      (product?.variations ?? []).some((v) => !v.isHidden && v.colorName.trim().toLowerCase() === c.name.trim().toLowerCase() && (v.stock ?? 1) > 0)
+    );
+    return inStock?.name || colorsList[0]?.name || 'Standard';
   });
 
   // Keep selectedColor in sync if colorsList changes (e.g. after product update or query change)
@@ -162,7 +170,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
   const selection = useProductSelection({
     product,
     colorsList,
-    initialColor: colorQueryParam,
+    initialColor: colorQueryParam || selectedColor,
     initialSize: sizeQueryParam
   });
 
@@ -430,15 +438,15 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     const first = selection.lines[0];
     showToast({
       type: 'cart',
-      title: selection.lines.length > 1 ? `${selection.totalQty} items added to Cart` : 'Added to Cart',
+      title: selection.totalQty > 1 ? `${selection.totalQty} added to cart` : 'Added to cart',
       subtitle:
         selection.lines.length > 1
-          ? `${product.name} — ${selection.lines.map((l) => `${l.color} ${l.size} ×${l.qty}`).join(', ')}`
-          : `${product.name} (Code: ${product.code})`,
+          ? `${product.name} · ${selection.lines.map((l) => (l.qty > 1 ? `${l.color} ×${l.qty}` : l.color)).join(', ')}`
+          : `${product.name}${first?.color ? ` · ${first.color}` : ''}`,
       image: first?.image || imagesList[selectedImageIndex] || imagesList[0],
       price: selection.total,
       actionLink: '/cart',
-      actionText: 'Checkout'
+      actionText: 'View cart'
     });
     selection.clear();
   };
@@ -462,12 +470,17 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
   const handleShare = async () => {
     if (typeof window === 'undefined' || !product) return;
-    const url = window.location.href;
+    // Always share the colour the shopper is looking at, so the link opens (and previews) on it.
+    const shareUrl = new URL(window.location.href);
+    if (selectedColor) shareUrl.searchParams.set('color', selectedColor);
+    shareUrl.searchParams.delete('size');
+    const url = shareUrl.toString();
+    const shareText = `${product.name}${selectedColor ? ` in ${selectedColor}` : ''} — Falak Closet`;
     trackEvent('view_item', { source: 'share', productId: product.id, productName: product.name });
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: product.name, text: `${product.name} — Falak Closet`, url });
+        await navigator.share({ title: `${product.name}${selectedColor ? ` – ${selectedColor}` : ''}`, text: shareText, url });
       } catch {
         /* user dismissed the share sheet */
       }
@@ -508,13 +521,13 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
       {/* Breadcrumbs */}
       <nav ref={productTopRef} aria-label="Breadcrumb" className="scroll-mt-24 flex items-center gap-1 text-[11px] sm:text-xs text-stone-500">
-        <Link href="/" className="hover:text-[#A80C14] transition-colors shrink-0">Home</Link>
+        <Link href="/" className="hover:text-[#8A6510] transition-colors shrink-0">Home</Link>
         <ChevronRight className="w-3 h-3 shrink-0" />
-        <Link href="/shop" className="hover:text-[#A80C14] transition-colors shrink-0">Shop</Link>
+        <Link href="/shop" className="hover:text-[#8A6510] transition-colors shrink-0">Shop</Link>
         <ChevronRight className="w-3 h-3 shrink-0" />
         <Link
           href={`/shop?category=${encodeURIComponent(product?.category || '')}`}
-          className="hover:text-[#A80C14] transition-colors truncate max-w-[100px] sm:max-w-none"
+          className="hover:text-[#8A6510] transition-colors truncate max-w-[100px] sm:max-w-none"
         >
           {product?.category}
         </Link>
@@ -545,18 +558,30 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
             ratingValue={ratingValue}
             reviewsCount={reviewsList.length}
             onJumpToReviews={jumpToReviews}
-          />
+          >
+            <MobileQuickBuy
+              colors={colorsList}
+              focusColor={selectedColor}
+              onFocusColor={handleSelectColor}
+              selection={selection}
+              onAddToCart={handleAddToCart}
+              onBuyNow={handleBuyNow}
+            />
+          </ProductSummarySidebar>
         </div>
       </div>
 
+      {/* Product Variations Options Grid */}
+      <ProductVariationsGrid
+        product={product}
+        selectedColor={selectedColor}
+        selectedSize={selection.lines.find((l) => l.color.toLowerCase() === selectedColor.toLowerCase())?.size ?? ''}
+        onSelectVariation={handleSelectVariation}
+      />
+
       {/* ── Purchase panel: multi color / size / quantity ── */}
       <PurchasePanel
-        colors={colorsList}
-        focusColor={selectedColor}
-        onFocusColor={handleSelectColor}
-        selection={selection}
-        onAddToCart={handleAddToCart}
-        onBuyNow={handleBuyNow}
+        product={product}
         isWishlisted={isWishlisted}
         onToggleWishlist={() => {
           if (!isAuthenticated) {
@@ -568,18 +593,10 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
         onShare={handleShare}
       />
 
-      {/* Product Variations Options Grid */}
-      <ProductVariationsGrid
-        product={product}
-        selectedColor={selectedColor}
-        selectedSize={selection.lines.find((l) => l.color.toLowerCase() === selectedColor.toLowerCase())?.size ?? ''}
-        onSelectVariation={handleSelectVariation}
-      />
-
       {/* Specification & Review Tabs */}
-      <div ref={tabsRef} className="pt-6 sm:pt-8 border-t border-[#F8D2D5] space-y-5 sm:space-y-6 scroll-mt-20">
+      <div ref={tabsRef} className="pt-6 sm:pt-8 border-t border-[#EBD9A0] space-y-5 sm:space-y-6 scroll-mt-20">
         <div
-          className="flex gap-1 overflow-x-auto no-scrollbar flex-nowrap w-full border-b border-[#F8D2D5]"
+          className="flex gap-1 overflow-x-auto no-scrollbar flex-nowrap w-full border-b border-[#EBD9A0]"
           role="tablist"
           aria-label="Product information"
         >
@@ -593,7 +610,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex-shrink-0 flex items-center gap-1.5 pb-3 pt-1.5 px-3 sm:px-4 text-[11px] sm:text-sm font-bold border-b-2 -mb-px transition-all cursor-pointer ${isActive
-                  ? 'border-[#A80C14] text-[#A80C14]'
+                  ? 'border-[#C99A2E] text-[#8A6510]'
                   : 'border-transparent text-stone-400 hover:text-stone-600'
                   }`}
               >
@@ -605,16 +622,16 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
         </div>
 
         {activeTab === 'specs' && (
-          <div role="tabpanel" className="p-4 sm:p-6 bg-white rounded-3xl border border-[#F8D2D5] space-y-4 text-xs sm:text-sm leading-relaxed">
+          <div role="tabpanel" className="p-4 sm:p-6 bg-white rounded-3xl border border-[#EBD9A0] space-y-4 text-xs sm:text-sm leading-relaxed">
             <div className="flex items-center gap-2">
-              <Shirt className="w-4 h-4 text-[#A80C14]" />
-              <h3 className="font-bold text-base sm:text-lg text-[#A80C14]">Fabric &amp; Craftsmanship</h3>
+              <Shirt className="w-4 h-4 text-[#8A6510]" />
+              <h3 className="font-bold text-base sm:text-lg text-[#8A6510]">Fabric &amp; Craftsmanship</h3>
             </div>
             <p className="text-stone-600">{product?.description || 'Luxury modest fashion item.'}</p>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-stone-600 pt-1">
               {(product?.features || ['Premium tailoring', 'Soft luxury fabric']).map((feat, i) => (
                 <li key={i} className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                  <Check className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                   <span>{feat}</span>
                 </li>
               ))}
@@ -628,7 +645,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                 { label: 'Occasion', value: product?.occasion },
                 { label: 'Weather', value: product?.weather }
               ].filter((a) => a.value).map((attr) => (
-                <span key={attr.label} className="px-3 py-1.5 rounded-full bg-[#FFF0F6] border border-[#F8D2D5] text-[10px] font-bold text-stone-600">
+                <span key={attr.label} className="px-3 py-1.5 rounded-full bg-[#FFF0F6] border border-[#EBD9A0] text-[10px] font-bold text-stone-600">
                   <span className="text-stone-400 uppercase tracking-wide mr-1">{attr.label}:</span> {attr.value}
                 </span>
               ))}
@@ -637,15 +654,15 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
         )}
 
         {activeTab === 'care' && (
-          <div role="tabpanel" className="p-4 sm:p-6 bg-white rounded-3xl border border-[#F8D2D5] space-y-3 text-xs sm:text-sm">
+          <div role="tabpanel" className="p-4 sm:p-6 bg-white rounded-3xl border border-[#EBD9A0] space-y-3 text-xs sm:text-sm">
             <div className="flex items-center gap-2">
-              <Droplets className="w-4 h-4 text-[#A80C14]" />
-              <h3 className="font-bold text-base sm:text-lg text-[#A80C14]">Garment Care Instructions</h3>
+              <Droplets className="w-4 h-4 text-[#8A6510]" />
+              <h3 className="font-bold text-base sm:text-lg text-[#8A6510]">Garment Care Instructions</h3>
             </div>
             <ul className="space-y-2 text-stone-600">
               {(product?.careInstructions || ['Dry clean recommended', 'Steam iron low heat']).map((c, i) => (
                 <li key={i} className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                  <Check className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                   <span>{c}</span>
                 </li>
               ))}
@@ -654,12 +671,12 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
         )}
 
         {activeTab === 'shipping' && (
-          <div role="tabpanel" className="p-4 sm:p-6 bg-white rounded-3xl border border-[#F8D2D5] space-y-6 text-xs sm:text-sm text-stone-700">
+          <div role="tabpanel" className="p-4 sm:p-6 bg-white rounded-3xl border border-[#EBD9A0] space-y-6 text-xs sm:text-sm text-stone-700">
             {/* Header */}
-            <div className="flex items-center gap-2 border-b border-[#F8D2D5] pb-3">
-              <Truck className="w-5 h-5 text-[#A80C14]" />
+            <div className="flex items-center gap-2 border-b border-[#EBD9A0] pb-3">
+              <Truck className="w-5 h-5 text-[#8A6510]" />
               <div>
-                <h3 className="font-bold text-base sm:text-lg text-[#A80C14]">শিপিং ও ডেলিভারি পলিসি (Shipping & Delivery Terms)</h3>
+                <h3 className="font-bold text-base sm:text-lg text-[#8A6510]">শিপিং ও ডেলিভারি পলিসি (Shipping & Delivery Terms)</h3>
                 <p className="text-[11px] text-stone-500">আপনার অর্ডারটি নিরাপদে পৌঁছানোর জন্য অনুগ্রহ করে নিয়মগুলো একনজরে দেখে নিন</p>
               </div>
             </div>
@@ -667,30 +684,30 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
             {/* Delivery Rates Grid */}
             <div>
               <h4 className="font-bold text-stone-900 mb-2.5 flex items-center gap-1.5 text-xs sm:text-sm">
-                <MapPin className="w-4 h-4 text-[#A80C14]" />
+                <MapPin className="w-4 h-4 text-[#8A6510]" />
                 <span>ডেলিভারি চার্জ (Delivery Charges)</span>
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-[#FFF0F6] border border-[#F8D2D5] rounded-2xl p-3.5 flex items-center justify-between">
+                <div className="bg-[#FFF0F6] border border-[#EBD9A0] rounded-2xl p-3.5 flex items-center justify-between">
                   <div>
                     <p className="font-bold text-stone-800 text-xs sm:text-sm">ঢাকা শহর</p>
                     <p className="text-[11px] text-stone-500">সময়: ২-৩ দিন</p>
                   </div>
-                  <span className="font-extrabold text-[#A80C14] text-base font-mono bg-white px-2.5 py-1 rounded-xl border border-[#F8D2D5]">৳৮০</span>
+                  <span className="font-extrabold text-[#8A6510] text-base font-mono bg-white px-2.5 py-1 rounded-xl border border-[#EBD9A0]">৳৮০</span>
                 </div>
-                <div className="bg-[#FFF0F6] border border-[#F8D2D5] rounded-2xl p-3.5 flex items-center justify-between">
+                <div className="bg-[#FFF0F6] border border-[#EBD9A0] rounded-2xl p-3.5 flex items-center justify-between">
                   <div>
                     <p className="font-bold text-stone-800 text-xs sm:text-sm">ঢাকার পার্শ্ববর্তী এলাকা</p>
                     <p className="text-[11px] text-stone-500">সময়: ২-৩ দিন</p>
                   </div>
-                  <span className="font-extrabold text-[#A80C14] text-base font-mono bg-white px-2.5 py-1 rounded-xl border border-[#F8D2D5]">৳১০০</span>
+                  <span className="font-extrabold text-[#8A6510] text-base font-mono bg-white px-2.5 py-1 rounded-xl border border-[#EBD9A0]">৳১০০</span>
                 </div>
-                <div className="bg-[#FFF0F6] border border-[#F8D2D5] rounded-2xl p-3.5 flex items-center justify-between">
+                <div className="bg-[#FFF0F6] border border-[#EBD9A0] rounded-2xl p-3.5 flex items-center justify-between">
                   <div>
                     <p className="font-bold text-stone-800 text-xs sm:text-sm">ঢাকার বাহিরে</p>
                     <p className="text-[11px] text-stone-500">সময়: ২-৩ দিন</p>
                   </div>
-                  <span className="font-extrabold text-[#A80C14] text-base font-mono bg-white px-2.5 py-1 rounded-xl border border-[#F8D2D5]">৳১৫০</span>
+                  <span className="font-extrabold text-[#8A6510] text-base font-mono bg-white px-2.5 py-1 rounded-xl border border-[#EBD9A0]">৳১৫০</span>
                 </div>
               </div>
             </div>
@@ -700,20 +717,20 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
               {/* Order & Confirmation */}
               <div className="bg-stone-50 border border-stone-200/80 rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-center gap-2 text-stone-900 font-bold text-xs sm:text-sm">
-                  <PhoneCall className="w-4 h-4 text-[#A80C14]" />
+                  <PhoneCall className="w-4 h-4 text-[#8A6510]" />
                   <span>অর্ডার কনফার্মেশন প্রক্রিয়া</span>
                 </div>
                 <ul className="space-y-2 text-stone-600 text-xs leading-relaxed">
                   <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                    <Check className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                     <span>নাম, ফোন নম্বর ও পূর্ণাঙ্গ ঠিকানা দিয়ে অর্ডার কনফার্ম করুন।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                    <Check className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                     <span>পেইজ থেকে কনফার্মেশন কল পাওয়ার পর পার্সেলটি পাঠানো হবে।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                    <Check className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                     <span>কল দিয়ে কনফার্ম করার পর অর্ডার বাতিল (Cancel) বা পরিবর্তন (Change) করা যাবে না।</span>
                   </li>
                 </ul>
@@ -722,7 +739,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
               {/* COD Policy */}
               <div className="bg-stone-50 border border-stone-200/80 rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-center gap-2 text-stone-900 font-bold text-xs sm:text-sm">
-                  <Banknote className="w-4 h-4 text-[#A80C14]" />
+                  <Banknote className="w-4 h-4 text-[#8A6510]" />
                   <span>ক্যাশ অন ডেলিভারি শর্তাবলী</span>
                 </div>
                 <ul className="space-y-2 text-stone-600 text-xs leading-relaxed">
@@ -731,7 +748,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                     <span>পূর্ববর্তী ৮০% সফল ডেলিভারির রেকর্ড থাকলে ক্যাশ অন ডেলিভারি (COD) সুবিধা পাবেন।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <AlertCircle className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                    <AlertCircle className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                     <span>৮০% সফল ডেলিভারি রেকর্ড না থাকলে ডেলিভারি চার্জ অগ্রিম (Advance) প্রদান করতে হবে।</span>
                   </li>
                 </ul>
@@ -740,24 +757,24 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
               {/* Delivery Inspection & Return */}
               <div className="bg-stone-50 border border-stone-200/80 rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-center gap-2 text-stone-900 font-bold text-xs sm:text-sm">
-                  <PackageCheck className="w-4 h-4 text-[#A80C14]" />
+                  <PackageCheck className="w-4 h-4 text-[#8A6510]" />
                   <span>পার্সেল চেক ও রিটার্ন নিয়মাবলী</span>
                 </div>
                 <ul className="space-y-2 text-stone-600 text-xs leading-relaxed">
                   <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                    <Check className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                     <span>ডেলিভারি ম্যানের সামনে অবশ্যই পার্সেলটি চেক করে গ্রহণ করবেন।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <RefreshCcw className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                    <RefreshCcw className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                     <span>রিটার্ন করতে চাইলে ডেলিভারি খরচ প্রদান করে সম্পূর্ণ পার্সেল রিটার্ন করতে হবে।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <X className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                    <X className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                     <span>আমাদের পেইজ থেকে কোনো পার্শিয়াল (আংশিক) ডেলিভারি দেওয়া হয় না।</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <X className="w-3.5 h-3.5 text-[#A80C14] shrink-0 mt-0.5" />
+                    <X className="w-3.5 h-3.5 text-[#8A6510] shrink-0 mt-0.5" />
                     <span>পার্সেল রিসিভ করার পর তা পুনরায় ফেরত (Return) নেওয়া হয় না।</span>
                   </li>
                 </ul>
@@ -804,7 +821,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                 </h3>
                 <button
                   onClick={() => setIsWriteReviewOpen(true)}
-                  className="px-4 py-2.5 min-h-[40px] bg-[#A80C14] text-white font-bold text-xs rounded-full hover:bg-[#8C0A10] active:scale-95 transition-all shadow-xs cursor-pointer"
+                  className="px-4 py-2.5 min-h-[40px] bg-[#2B2112] text-white font-bold text-xs rounded-full hover:bg-[#3F3016] active:scale-95 transition-all shadow-xs cursor-pointer"
                 >
                   Write a Review
                 </button>
@@ -812,7 +829,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
               {/* Reviews Statistics Widget */}
               {totalReviewsCount > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6 p-4 sm:p-6 bg-stone-50 rounded-3xl border border-[#F8D2D5]/50">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6 p-4 sm:p-6 bg-stone-50 rounded-3xl border border-[#EBD9A0]/50">
                   {/* Left: Overall Rating */}
                   <div className="md:col-span-4 flex md:flex-col items-center justify-center text-center p-2 md:p-4 border-b md:border-b-0 md:border-r border-stone-200/60 gap-3 md:gap-0">
                     <div className="text-4xl sm:text-5xl font-black text-stone-900 font-mono">
@@ -838,7 +855,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                     <p className="text-xs text-stone-500 font-medium md:mt-3">
                       Based on {totalReviewsCount} {totalReviewsCount === 1 ? 'review' : 'reviews'}
                     </p>
-                    <p className="text-[11px] text-[#A80C14] font-bold md:mt-1">
+                    <p className="text-[11px] text-[#8A6510] font-bold md:mt-1">
                       100% Verified Purchases
                     </p>
                   </div>
@@ -853,7 +870,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                           <span className="w-10 text-right shrink-0">{stars} star</span>
                           <div className="flex-1 h-2.5 sm:h-3 bg-stone-200/70 rounded-full overflow-hidden">
                             <div
-                              className="h-full bg-[#A80C14] rounded-full transition-all duration-500"
+                              className="h-full bg-[#2B2112] rounded-full transition-all duration-500"
                               style={{ width: `${percentage}%` }}
                             />
                           </div>
@@ -868,7 +885,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
               )}
 
               {reviewsList.length === 0 && (
-                <div className="p-6 sm:p-8 bg-white rounded-2xl border border-dashed border-[#F8D2D5] text-center space-y-1.5">
+                <div className="p-6 sm:p-8 bg-white rounded-2xl border border-dashed border-[#EBD9A0] text-center space-y-1.5">
                   <Star className="w-6 h-6 text-stone-300 mx-auto" />
                   <p className="text-xs font-bold text-stone-900">No reviews yet</p>
                   <p className="text-[11px] text-stone-500">Be the first to share your experience with this piece.</p>
@@ -877,10 +894,10 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                 {reviewsList.map((rev) => (
-                  <div key={rev.id} className="p-4 sm:p-5 bg-white rounded-2xl border border-[#F8D2D5] space-y-2 text-xs">
+                  <div key={rev.id} className="p-4 sm:p-5 bg-white rounded-2xl border border-[#EBD9A0] space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-full bg-[#FFF0F6] border border-[#F8D2D5] text-[#A80C14] font-black text-[11px] flex items-center justify-center shrink-0">
+                        <span className="w-7 h-7 rounded-full bg-[#FFF0F6] border border-[#EBD9A0] text-[#8A6510] font-black text-[11px] flex items-center justify-center shrink-0">
                           {rev.author.trim().charAt(0).toUpperCase() || '?'}
                         </span>
                         <span className="font-bold text-stone-900 truncate">{rev.author}</span>
@@ -932,7 +949,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
               {!user ? (
                 <div className="p-6 text-center space-y-4">
-                  <div className="w-12 h-12 bg-[#FDF2F3] text-[#A80C14] rounded-full flex items-center justify-center mx-auto">
+                  <div className="w-12 h-12 bg-[#FFF9EA] text-[#8A6510] rounded-full flex items-center justify-center mx-auto">
                     <Star className="w-6 h-6 fill-current" />
                   </div>
                   <h4 className="font-bold text-base text-stone-900 font-sans">Sign In Required</h4>
@@ -949,7 +966,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                     </button>
                     <Link
                       href="/account"
-                      className="flex-1 py-3 min-h-[44px] bg-[#A80C14] hover:bg-[#8C0A10] text-white font-bold text-xs rounded-xl text-center transition-colors shadow-sm flex items-center justify-center"
+                      className="flex-1 py-3 min-h-[44px] bg-[#2B2112] hover:bg-[#3F3016] text-white font-bold text-xs rounded-xl text-center transition-colors shadow-sm flex items-center justify-center"
                     >
                       Sign In
                     </Link>
@@ -975,7 +992,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                           value={newReview.author}
                           onChange={(e) => setNewReview({ ...newReview, author: e.target.value })}
                           placeholder="e.g. Ayesha R."
-                          className="w-full px-4 py-3 min-h-[44px] bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#A80C14]"
+                          className="w-full px-4 py-3 min-h-[44px] bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#C99A2E]"
                         />
                       </div>
 
@@ -1012,7 +1029,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                           value={newReview.comment}
                           onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
                           placeholder="How was the fabric, fit, and delivery experience?"
-                          className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#A80C14]"
+                          className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#C99A2E]"
                         />
                         <p className="text-[10px] text-stone-400 text-right">{newReview.comment.length}/1000</p>
                       </div>
@@ -1032,7 +1049,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                         <button
                           type="submit"
                           disabled={isSubmittingReview}
-                          className="px-5 py-3 min-h-[44px] bg-[#A80C14] hover:bg-[#8C0A10] text-white font-bold text-xs rounded-xl transition-all shadow-sm cursor-pointer disabled:opacity-50 active:scale-95"
+                          className="px-5 py-3 min-h-[44px] bg-[#2B2112] hover:bg-[#3F3016] text-white font-bold text-xs rounded-xl transition-all shadow-sm cursor-pointer disabled:opacity-50 active:scale-95"
                         >
                           {isSubmittingReview ? 'Submitting…' : 'Submit Review'}
                         </button>
@@ -1055,6 +1072,9 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
       />
 
       {/* Sticky Bottom Purchase Bar for Mobile */}
+      {inCart ? (
+        <MobileCartBar productId={product.id} />
+      ) : (
       <MobileProductBottomBar
         product={product}
         colorsList={colorsList}
@@ -1065,6 +1085,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
         onAddToCart={handleAddToCart}
         onBuyNow={handleBuyNow}
       />
+      )}
 
       <AuthModal
         isOpen={showAuthModal}

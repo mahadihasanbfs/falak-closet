@@ -2,10 +2,12 @@
 
 import React, { useRef, useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Sparkles, ArrowRight, MoreHorizontal, MoreHorizontalIcon, MoveRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Product } from '@/data/products';
+import { SectionHeader } from './SectionHeader';
 import { ProductCard } from '@/components/product/ProductCard';
 import { cn } from '@/lib/utils';
+import { Star8 } from '@/components/ui/Ornament';
 
 interface NewArrivalSectionProps {
   products: Product[];
@@ -13,15 +15,18 @@ interface NewArrivalSectionProps {
   subtitle?: string;
   /** Pill next to the heading — pass `null` to hide (e.g. on the product page). */
   badge?: string | null;
-  place: 'product_details' | 'home'
+  place: 'product_details' | 'home';
+  /** Where "View all" goes. */
+  href?: string;
 }
 
 export function NewArrivalSection({
   products,
   title = 'NEW ARRIVALS',
-  subtitle = 'Discover our latest modest luxury Abayas, Kaftans & Hijabs',
+  subtitle = 'Our latest hijabs, fresh from the studio',
   badge = 'Fresh Drop',
-  place = 'home'
+  place = 'home',
+  href = '/shop?sort=newest'
 }: NewArrivalSectionProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -56,34 +61,25 @@ export function NewArrivalSection({
   };
 
   const displayProducts = newArrivalsList.slice(0, 10);
+  // Callers pass ALL-CAPS titles; show them in normal sentence case.
+  const displayTitle = title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title;
 
   return (
     <section className={cn('max-w-7xl mx-auto w-full', place === 'product_details' ? 'p-0 sm:p-0 lg:px-0' : 'px-4 sm:px-6 lg:px-8')}>
-      <div className={cn("bg-transparent sm:bg-white border-none sm:border sm:border-[#F8D2D5]/90 rounded-none sm:rounded-3xl p-0 sm:p-6 lg:p-7 space-y-3.5 sm:space-y-6 shadow-none sm:shadow-xs relative overflow-hidden", place === 'product_details' && 'p-0 border-none shadow-none rounded-none')}>
-        {/* Section Header Row */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#F8D2D5]/60 pb-2.5 sm:pb-4 relative z-10">
-          <div className="space-y-0.5 flex-1 min-w-0 pr-2">
-            <h2 className={cn("font-sans font-black text-[#0D153A] text-sm sm:text-base md:text-lg tracking-wider uppercase leading-tight truncate sm:whitespace-normal", place === 'product_details' ? "text-base sm:text-lg" : '')}>
-              {title}
-            </h2>
-            <p className={cn("text-[11px] sm:text-xs text-stone-500 font-sans line-clamp-1 sm:line-clamp-none", place === 'product_details' && 'text-[11px] sm:text-xs')}>{subtitle}</p>
-          </div>
-
-          <Link
-            href="/shop?sort=newest"
-            className={cn("inline-flex min-h-[34px] sm:min-h-[40px] items-center justify-center px-3.5 sm:px-4 bg-[#A80C14] hover:bg-[#8C0A10] text-white rounded-full text-[11px] sm:text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer shrink-0", place === 'product_details' && 'text-xs px-0')}
-          >
-            {place === 'product_details' ? <MoveRight size={20} aria-label='see more' /> : 'See More'}
-          </Link>
-        </div>
+      <div className={cn('space-y-5 sm:space-y-8', place === 'product_details' && 'p-0')}>
+        <SectionHeader eyebrow={place === 'home' ? badge ?? undefined : undefined} title={displayTitle} subtitle={subtitle} href={href} compact={place === 'product_details'} />
 
         {/* Product Cards Grid */}
         <div className="relative z-10">
           {displayProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4">
+            <div className="flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 pb-2 sm:mx-0 sm:px-0 sm:pb-0 sm:scroll-pl-0 sm:grid sm:snap-none sm:overflow-visible sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 sm:gap-4">
               {displayProducts.map((product) => (
-                <ProductCard key={product?.id} product={product} />
+                <div key={product?.id} className="flex w-[52%] min-w-0 shrink-0 snap-start sm:w-auto"><ProductCard product={product} /></div>
               ))}
+                <Link href={href} className="flex w-[34%] shrink-0 snap-start flex-col items-center justify-center gap-3 self-stretch rounded-sm bg-[#FBF6E9] text-center text-[#2B2112] sm:hidden">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#2B2112] text-[#F4DE9A]"><ArrowRight className="h-5 w-5" /></span>
+                  <span className="font-serif text-[15px]">View all</span>
+                </Link>
             </div>
           ) : (
             <div className="w-full py-12 text-center text-stone-400 font-mono text-xs">

@@ -269,3 +269,86 @@ export async function adjustStockForOrderItems(
     }
   }
 }
+
+// ─── Server-side repricing ───────────────────────────────────────────────────
+
+const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
+
+export interface RepricedItems {
+  items: ReturnType<typeof buildOrderData>['items'];
+  subtotal: number;
+  comboDiscount: number;
+}
+
+/**
+ * Re-derive every line price from the catalog. The browser only tells us WHICH
+ * product / colour / size / quantity; prices, tier discounts, weight and the
+ * product snapshot all come from the database so a crafted request cannot
+ * change what the customer pays.
+ */
+export async function repriceItemsFromCatalog(
+  rawItems: Array<{ product: unknown; selectedColor: string; selectedSize: string; quantity: number }>
+): Promise<RepricedItems> {
+  const idOf = (p: unknown): string => {
+    const o = (p && typeof p === 'object' ? p : {}) as Raw;
+    const id = o.id ?? o._id;
+    return typeof id === 'string' ? id : '';
+  };
+
+  const ids = [...new Set(rawItems.map((i) => idOf(i.product)).filter((id) => OBJECT_ID_RE.test(id)))];
+  const rows = ids.length ? await prisma.product.findMany({ where: { id: { in: ids } } }) : [];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+
+  let subtotal = 0;
+  const qtyByProduct = new Map<string, number>();
+  const items = rawItems.map((item) => {
+    const pid = idOf(item.product);
+    const row = byId.get(pid);
+    if (!row) throw new OrderValidationError('A product in your cart is no longer available. Please refresh your cart.');
+
+    const color = item.selectedColor.toLowerCase().trim();
+    const size = item.selectedSize.toLowerCase().trim();
+    const match = (row.variations || []).find(
+      (v) =>
+        (!color || (v.colorName || '').toLowerCase().trim() === color) &&
+        (!size || (v.size || '').toLowerCase().trim() === size)
+    );
+    const unit =
+      match && typeof match.price === 'number' && match.price > 0
+        ? match.price
+        : match && typeof match.priceOverride === 'number' && match.priceOverride > 0
+        ? match.priceOverride
+        : row.price;
+
+    subtotal += unit * item.quantity;
+    qtyByProduct.set(pid, (qtyByProduct.get(pid) ?? 0) + item.quantity);
+
+    const snapshot = {
+      ...((item.product && typeof item.product === 'object' ? item.product : {}) as Raw),
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      category: row.category,
+      subCategory: row.subCategory ?? undefined,
+      price: row.price,
+      originalPrice: row.originalPrice,
+      buyingPrice: row.buyingPrice ?? 0,
+      weight: row.weight ?? 0.5,
+      freeDeliveryQuantity: row.freeDeliveryQuantity ?? undefined,
+      tierDiscounts: row.tierDiscounts,
+      variations: row.variations,
+    };
+    return { ...item, product: snapshot as unknown as Prisma.InputJsonValue };
+  });
+
+  let comboDiscount = 0;
+  for (const [pid, qty] of qtyByProduct) {
+    const tiers = (byId.get(pid)?.tierDiscounts || [])
+      .filter((t) => t.minQuantity > 0 && t.discountAmount > 0)
+      .sort((a, b) => b.minQuantity - a.minQuantity);
+    const hit = tiers.find((t) => qty >= t.minQuantity);
+    if (hit) comboDiscount += hit.discountAmount;
+  }
+
+  return { items, subtotal, comboDiscount };
+}

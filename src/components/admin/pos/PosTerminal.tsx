@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Clock, Pause, ShoppingBag, Store, Truck, X } from 'lucide-react';
+import { CheckCircle2, Clock, Pause, ShoppingBag, Truck, X } from 'lucide-react';
 import type { Product } from '@/data/products';
 import type { OrderRecord } from '@/context/CartContext';
 import { formatCurrency } from '@/lib/utils';
+import { parseAddressLocation } from '@/lib/shipping/addressParser';
 import { CatalogPane } from './CatalogPane';
 import { TicketPane, type CustomerHit, type TicketForm } from './TicketPane';
 import { VariantSheet } from './VariantSheet';
@@ -35,7 +36,7 @@ interface PosTerminalProps {
 }
 
 const BLANK_FORM: TicketForm = {
-  mode: 'walkin',
+  mode: 'delivery',
   name: '',
   phone: '',
   district: 'Dhaka',
@@ -44,9 +45,10 @@ const BLANK_FORM: TicketForm = {
   discountValue: 0,
   feeId: 'inside',
   customFee: 0,
-  pay: 'cash',
+  pay: 'cod',
   tendered: 0,
-  status: 'Processing'
+  status: 'Processing',
+  feeManual: false
 };
 
 const STAY_KEY = 'falak:pos-stay-open';
@@ -80,6 +82,8 @@ export function PosTerminal({ isOpen, onClose, onOrderCreated, productsList = []
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const setForm = useCallback((patch: Partial<TicketForm>) => setFormState((f) => ({ ...f, ...patch })), []);
+
+  const loc = useMemo(() => parseAddressLocation(form.mode === 'delivery' ? form.address : ''), [form.mode, form.address]);
 
   const showFlash = useCallback((tone: 'ok' | 'warn', text: string) => {
     setFlash({ tone, text });
@@ -223,7 +227,7 @@ export function PosTerminal({ isOpen, onClose, onOrderCreated, productsList = []
         restored.push({ key: lineKey(p.id, l.color, l.size), product: p, color: l.color, size: l.size, qty: l.qty });
       }
       setLines(restored);
-      setFormState({ ...BLANK_FORM, mode: t.mode, name: t.customer.name, phone: t.customer.phone, district: t.customer.district, address: t.customer.address, discountMode: t.discountMode, discountValue: t.discountValue, feeId: t.feeId, customFee: t.customFee });
+      setFormState({ ...BLANK_FORM, mode: 'delivery', name: t.customer.name, phone: t.customer.phone, district: t.customer.district, address: t.customer.address, discountMode: t.discountMode, discountValue: t.discountValue, feeId: t.feeId, customFee: t.customFee });
       setTicketId(t.id);
       setHeld(rest);
       saveHeld(rest);
@@ -338,6 +342,23 @@ export function PosTerminal({ isOpen, onClose, onOrderCreated, productsList = []
     }
   }, [savingCustomer, form.name, form.phone, form.district, form.address, pickCustomer, showFlash]);
 
+  /** Add-customer dialog: saves, links to this ticket, returns an error text or null. */
+  const addCustomer = useCallback(
+    async (d: { name: string; phone: string; email: string; district: string; address: string }): Promise<string | null> => {
+      try {
+        const res = await fetch('/api/customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+        const body = await res.json().catch(() => null);
+        if (!res.ok || !body?.success) return body?.error || 'Could not save the customer';
+        pickCustomer({ ...(body.customer as CustomerHit), address: d.address || (body.customer as CustomerHit).address });
+        showFlash('ok', body.existing ? 'Customer already existed — selected' : 'Customer saved');
+        return null;
+      } catch {
+        return 'Network error — try again';
+      }
+    },
+    [pickCustomer, showFlash]
+  );
+
   /* ───── charge ───── */
   const charge = useCallback(async () => {
     if (submitting || disabledReason) return;
@@ -373,8 +394,11 @@ export function PosTerminal({ isOpen, onClose, onOrderCreated, productsList = []
       paymentStatus: pay.paid ? 'Paid' : 'Pending',
       trackingNumber: `TRK-POS-${Math.floor(100000 + Math.random() * 900000)}`,
       estimatedDelivery: walkin ? 'Handed over in store' : '2-3 Business Days',
-      ...(phone ? { userEmail: `${phone}@falakcloset.com` } : {})
-    };
+      ...(phone ? { userEmail: `${phone}@falakcloset.com` } : {}),
+      ...(!walkin && loc.isRecognized
+        ? { deliveryZone: loc.divisionNameEn || undefined, deliverySubArea: loc.thanaNameEn || loc.districtNameEn || undefined }
+        : {})
+    } as OrderRecord;
 
     try {
       const res = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) });
@@ -393,7 +417,7 @@ export function PosTerminal({ isOpen, onClose, onOrderCreated, productsList = []
     } finally {
       setSubmitting(false);
     }
-  }, [submitting, disabledReason, form, ticketId, lines, totals, deliveryFee, onOrderCreated, resetTicket, showFlash, stayOpen, onClose]);
+  }, [submitting, disabledReason, form, ticketId, lines, totals, deliveryFee, loc, onOrderCreated, resetTicket, showFlash, stayOpen, onClose]);
 
   /* ───── closing ───── */
   const requestClose = useCallback(() => {
@@ -489,6 +513,7 @@ export function PosTerminal({ isOpen, onClose, onOrderCreated, productsList = []
       searching={searching}
       isNewCustomer={isNewCustomer}
       onSaveCustomer={() => void saveCustomer()}
+      onAddCustomer={addCustomer}
       savingCustomer={savingCustomer}
     />
   );
@@ -515,22 +540,9 @@ export function PosTerminal({ isOpen, onClose, onOrderCreated, productsList = []
           </div>
         </div>
 
-        {/* Sale type */}
-        <div className="flex rounded-full bg-stone-100 p-1 ring-1 ring-stone-200/70" role="tablist" aria-label="Sale type">
-          {([
-            ['walkin', 'In-store', Store],
-            ['delivery', 'Delivery', Truck]
-          ] as const).map(([id, text, Icon]) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={form.mode === id}
-              onClick={() => setForm({ mode: id, pay: id === 'walkin' && form.pay === 'cod' ? 'cash' : form.pay })}
-              className={`flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-all cursor-pointer sm:px-6 ${form.mode === id ? 'bg-stone-900 text-white shadow-md' : 'text-stone-500 hover:text-stone-900'}`}
-            >
-              <Icon className="h-4 w-4" /> {text}
-            </button>
-          ))}
+        {/* Online shop: every POS order is a delivery order */}
+        <div className="flex h-11 items-center gap-2 rounded-full bg-stone-900 px-5 text-sm font-semibold text-white shadow-md">
+          <Truck className="h-4 w-4" /> Delivery order
         </div>
 
         <div className="flex items-center justify-end gap-2">
@@ -580,7 +592,7 @@ export function PosTerminal({ isOpen, onClose, onOrderCreated, productsList = []
             </span>
             {totals.pieces === 0 ? 'Ticket is empty' : `View ticket`}
           </span>
-          <span className="font-serif text-xl font-bold text-[#F2C76E]">{formatCurrency(totals.total)}</span>
+          <span className="font-serif text-xl font-bold text-[#F2C76E]">{formatCurrency(totals.pieces === 0 ? 0 : totals.total)}</span>
         </button>
       )}
 

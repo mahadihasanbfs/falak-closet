@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { applyCourierUpdate } from '@/lib/courierSync';
 
-const INTEGRATION_SECRET =
-  process.env.PATHAO_WEBHOOK_SECRET || 'f3992ecc-59da-4cbe-a049-a13da2018d51';
+// No hard-coded fallback: without PATHAO_WEBHOOK_SECRET the handshake header is empty
+// and signed requests are rejected (a made-up secret would be public in the repo).
+const INTEGRATION_SECRET = process.env.PATHAO_WEBHOOK_SECRET || '';
 
 /** Helper to create responses matching Pathao's exact HTTP 202 & secret header requirements */
 function createWebhookResponse(
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
     // Pathao signs webhooks with the integration secret. A wrong signature is rejected;
     // set PATHAO_WEBHOOK_REQUIRE_SIGNATURE=true to also reject unsigned requests.
     const signature = req.headers.get('x-pathao-signature');
-    if (signature !== null && signature !== INTEGRATION_SECRET) {
+    if (signature !== null && (!INTEGRATION_SECRET || signature !== INTEGRATION_SECRET)) {
       return NextResponse.json({ success: false, error: 'Invalid webhook signature' }, { status: 401 });
     }
     if (signature === null && process.env.PATHAO_WEBHOOK_REQUIRE_SIGNATURE === 'true') {

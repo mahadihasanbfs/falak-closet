@@ -8,6 +8,8 @@ import {
   RotateCcw,
   Sparkles,
   Grid2X2,
+  ChevronDown,
+  Check,
   Palette,
   Shirt,
   Tag,
@@ -185,103 +187,7 @@ function priceBands(products: Product[]): PriceBand[] {
   return bands.length > 1 ? bands : [];
 }
 
-// ─── Reusable facet list ─────────────────────────────────────────────────────
-
-function FacetList({
-  title,
-  icon,
-  allLabel,
-  options,
-  activeValue,
-  onSelect,
-  searchable = false
-}: {
-  title: string;
-  icon: React.ReactNode;
-  allLabel: string;
-  options: Facet[];
-  activeValue: string;
-  onSelect: (value: string) => void;
-  searchable?: boolean;
-}) {
-  const [query, setQuery] = useState('');
-
-  // Nothing in the catalog carries this attribute — showing an empty filter
-  // card just invites clicks that cannot change the results.
-  if (options.length === 0) return null;
-
-  const visible = query.trim()
-    ? options.filter((o) => o.value.toLowerCase().includes(query.toLowerCase().trim()))
-    : options;
-
-  const isActive = (value: string) => norm(activeValue) === norm(value);
-
-  return (
-    <div className="p-4 bg-white rounded-2xl border border-[#F8D2D5] shadow-xs space-y-3">
-      <h4 className="font-bold text-xs uppercase tracking-wider text-stone-700 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5">{icon} {title}</span>
-        <span className="text-[10px] text-[#A80C14] font-normal shrink-0">{options.length} available</span>
-      </h4>
-
-      {searchable && options.length > 5 && (
-        <div className="relative">
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${title.toLowerCase()}...`}
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-stone-50 border border-[#F8D2D5] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#A80C14]"
-          />
-          <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-stone-400" />
-        </div>
-      )}
-
-      <div className="max-h-48 overflow-y-auto space-y-1 text-xs pr-1">
-        <button
-          onClick={() => onSelect('All')}
-          className={`w-full text-left px-3 py-1.5 rounded-xl transition-all flex items-center justify-between font-bold cursor-pointer ${
-            activeValue === 'All' ? 'bg-[#A80C14] text-white shadow-xs' : 'text-stone-700 hover:bg-[#FDF2F3]'
-          }`}
-        >
-          <span>{allLabel}</span>
-        </button>
-
-        {visible.map((opt) => (
-          <button
-            key={opt.value}
-            onClick={() => onSelect(isActive(opt.value) ? 'All' : opt.value)}
-            className={`w-full text-left px-3 py-1.5 rounded-xl transition-all flex items-center justify-between gap-2 font-bold cursor-pointer ${
-              isActive(opt.value) ? 'bg-[#A80C14] text-white shadow-xs' : 'text-stone-700 hover:bg-[#FDF2F3]'
-            }`}
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              {opt.hex && (
-                <span
-                  className="w-3.5 h-3.5 rounded-full border border-stone-300 shadow-inner shrink-0"
-                  style={{ backgroundColor: opt.hex }}
-                />
-              )}
-              <span className="truncate">{opt.value}</span>
-            </span>
-            <span
-              className={`text-[10px] px-1.5 py-0.5 rounded-full shrink-0 ${
-                isActive(opt.value) ? 'bg-white/20 text-white' : 'bg-stone-100 text-stone-600'
-              }`}
-            >
-              {opt.count}
-            </span>
-          </button>
-        ))}
-
-        {visible.length === 0 && (
-          <p className="px-3 py-2 text-[11px] text-stone-400 italic">No match for &quot;{query}&quot;</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─── Filter panel (shared by the desktop sidebar and the mobile drawer) ──────
+// ─── Filter UI ───────────────────────────────────────────────────────────────
 
 interface Facets {
   colors: Facet[];
@@ -302,13 +208,196 @@ interface ManagedCategory {
   subCategories?: { id: string; name: string; slug: string }[];
 }
 
+/** One collapsible filter group. Opens by default when it has a selection. */
+function FilterSection({
+  title,
+  icon,
+  selected,
+  defaultOpen = false,
+  onClear,
+  children
+}: {
+  title: string;
+  icon: React.ReactNode;
+  /** Text of the current selection, shown next to the title. */
+  selected?: string;
+  defaultOpen?: boolean;
+  onClear?: () => void;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen || Boolean(selected));
+  return (
+    <section className="border-b border-[#EFE6CC] py-4 first:pt-0">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex min-h-[36px] flex-1 cursor-pointer items-center gap-2 text-left"
+        >
+          <span className="text-[#C99A2E]">{icon}</span>
+          <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#2B2112]">{title}</span>
+          {selected && (
+            <span className="max-w-[7rem] truncate rounded-full bg-[#FBF3DF] px-2 py-0.5 text-[10px] font-semibold text-[#8A6510]">{selected}</span>
+          )}
+        </button>
+        {selected && onClear && (
+          <button type="button" onClick={onClear} className="cursor-pointer text-[11px] font-medium text-[#8A6510] hover:underline">
+            Clear
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label={open ? `Collapse ${title}` : `Expand ${title}`}
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#2B2112]/60 hover:bg-[#FBF3DF]"
+        >
+          <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+      {open && <div className="pt-2.5">{children}</div>}
+    </section>
+  );
+}
+
+/** Check-row list: label, count, gold tick when chosen. */
+function OptionList({
+  options,
+  isOn,
+  onToggle
+}: {
+  options: { value: string; label?: string; count: number }[];
+  isOn: (value: string) => boolean;
+  onToggle: (value: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const visible = query.trim() ? options.filter((o) => (o.label || o.value).toLowerCase().includes(query.toLowerCase().trim())) : options;
+  return (
+    <div>
+      {options.length > 8 && (
+        <div className="relative mb-2">
+          <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search…"
+            className="w-full rounded-full border border-[#EFE6CC] bg-[#FBF6E9]/60 py-2 pl-9 pr-3 text-xs focus:border-[#C99A2E] focus:outline-none"
+          />
+        </div>
+      )}
+      <div className="max-h-56 space-y-0.5 overflow-y-auto pr-1">
+        {visible.map((opt) => {
+          const on = isOn(opt.value);
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => onToggle(opt.value)}
+              aria-pressed={on}
+              className="group flex min-h-[40px] w-full cursor-pointer items-center gap-3 rounded-lg px-1.5 text-left text-[13px] transition-colors hover:bg-[#FBF6E9]"
+            >
+              <span
+                className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border transition-colors ${
+                  on ? 'border-[#2B2112] bg-[#2B2112] text-[#F4DE9A]' : 'border-[#D9CDA6] bg-white group-hover:border-[#C99A2E]'
+                }`}
+              >
+                {on && <Check className="h-3 w-3" strokeWidth={3} />}
+              </span>
+              <span className={`min-w-0 flex-1 truncate ${on ? 'font-semibold text-[#2B2112]' : 'text-[#2B2112]/80'}`}>{opt.label || opt.value}</span>
+              <span className="text-[11px] tabular-nums text-[#2B2112]/40">{opt.count}</span>
+            </button>
+          );
+        })}
+        {visible.length === 0 && <p className="px-2 py-2 text-[11px] italic text-stone-400">No match for “{query}”</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Pill chips — for short values like sizes, seasons and price bands. */
+function ChipGroup({
+  options,
+  isOn,
+  onToggle
+}: {
+  options: { value: string; label?: string; count: number }[];
+  isOn: (value: string) => boolean;
+  onToggle: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((opt) => {
+        const on = isOn(opt.value);
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onToggle(opt.value)}
+            aria-pressed={on}
+            className={`min-h-[36px] cursor-pointer rounded-full border px-3.5 text-[12px] transition-colors ${
+              on
+                ? 'border-[#2B2112] bg-[#2B2112] font-semibold text-[#F4DE9A]'
+                : 'border-[#E6D9AE] bg-white text-[#2B2112]/80 hover:border-[#C99A2E]'
+            }`}
+          >
+            {opt.label || opt.value}
+            <span className={`ml-1.5 text-[10px] ${on ? 'text-[#F4DE9A]/70' : 'text-[#2B2112]/40'}`}>{opt.count}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Round colour dots; the chosen colour's name appears in the section header. */
+function SwatchGrid({
+  options,
+  isOn,
+  onToggle
+}: {
+  options: Facet[];
+  isOn: (value: string) => boolean;
+  onToggle: (value: string) => void;
+}) {
+  return (
+    <div className="grid max-h-[16rem] grid-cols-2 gap-1.5 overflow-y-auto py-1 pr-1">
+      {options.map((opt) => {
+        const on = isOn(opt.value);
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onToggle(opt.value)}
+            aria-pressed={on}
+            title={`${opt.value} (${opt.count})`}
+            className={`group flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border px-2 py-1 text-left transition-colors ${
+              on ? 'border-[#2B2112] bg-[#FBF3DF]' : 'border-[#E6D9AE] bg-white hover:border-[#C99A2E]'
+            }`}
+          >
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-1 ring-black/15"
+              style={{ backgroundColor: opt.hex || '#E7E1D2' }}
+            >
+              {on && <Check className="h-3.5 w-3.5 text-white drop-shadow" strokeWidth={3} />}
+            </span>
+            <span className={`min-w-0 flex-1 truncate text-[12px] leading-none ${on ? 'font-semibold text-[#2B2112]' : 'text-[#2B2112]/80'}`}>
+              {opt.value}
+            </span>
+            <span className="pr-1 text-[10px] text-[#2B2112]/40">{opt.count}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function FilterPanel({
   facets,
   catalog,
   managedCategories,
   params,
-  setParam,
-  setParams
+  setParam
 }: {
   facets: Facets;
   catalog: Product[];
@@ -317,20 +406,22 @@ function FilterPanel({
   setParam: (key: string, value: string) => void;
   setParams: (patch: Record<string, string>) => void;
 }) {
-  // Selecting a filter deliberately does NOT close the mobile drawer — the
-  // result count on the "Show N Results" button updates live, so shoppers can
-  // stack filters without reopening the panel each time.
-  const pick = (key: string) => (value: string) => setParam(key, value);
+  // Choosing a value never closes the mobile drawer: the result count on its
+  // button updates live, so shoppers can stack filters.
+  const toggle = (key: string) => (value: string) => setParam(key, norm(params[key]) === norm(value) ? 'All' : value);
+  const clear = (key: string) => () => setParam(key, 'All');
+  const on = (key: string) => (value: string) => norm(params[key]) === norm(value);
+  const has = (key: string) => (params[key] && params[key] !== 'All' ? params[key] : undefined);
 
-  const mainManagedCategories = React.useMemo(() => {
-    return managedCategories.filter((c) => !c.type || c.type === 'category');
-  }, [managedCategories]);
+  const mainManagedCategories = React.useMemo(
+    () => managedCategories.filter((c) => !c.type || c.type === 'category'),
+    [managedCategories]
+  );
 
-  // Categories the catalog actually uses but the Categories tab does not manage
+  // Categories the catalog uses but the Categories tab does not manage
   const unmanagedCategories = React.useMemo(() => {
     const managed = new Set(mainManagedCategories.flatMap((c) => [norm(c.name), norm(c.slug)]));
     const extras = new Map<string, Facet>();
-
     catalog.forEach((p) => {
       const raw = (p.category || '').trim();
       if (!raw || managed.has(norm(raw))) return;
@@ -338,193 +429,76 @@ function FilterPanel({
       if (existing) existing.count += 1;
       else extras.set(norm(raw), { value: raw, count: 1 });
     });
-
     return Array.from(extras.values()).sort((a, b) => b.count - a.count);
   }, [mainManagedCategories, catalog]);
 
-  const countForCategory = (cat: ManagedCategory) =>
-    catalog.filter((p) => norm(p.category) === norm(cat.name) || norm(p.category) === norm(cat.slug)).length;
+  const categoryOptions = [
+    ...mainManagedCategories.map((cat) => ({
+      value: cat.name,
+      count: catalog.filter((p) => norm(p.category) === norm(cat.name) || norm(p.category) === norm(cat.slug)).length
+    })),
+    ...unmanagedCategories.map((c) => ({ value: c.value, count: c.count }))
+  ].filter((o) => o.count > 0 || norm(params.category) === norm(o.value));
 
-  const catActive = (cat: ManagedCategory) =>
-    norm(params.category) === norm(cat.name) || norm(params.category) === norm(cat.slug);
+  const priceOptions = facets.prices.map((b) => ({ value: b.value, label: b.label, count: b.count }));
+  const priceLabel = facets.prices.find((b) => b.value === params.price)?.label;
+  const swatchColors = facets.colors.filter((c) => c.hex);
+  const plainColors = facets.colors.filter((c) => !c.hex);
 
   return (
-    <div className="space-y-6">
-      {/* Category Filter */}
-      <div className="p-4 bg-white rounded-2xl border border-[#F8D2D5] shadow-xs space-y-3 font-sans">
-        <h4 className="font-bold text-xs uppercase tracking-wider text-stone-700 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5">
-            <Grid2X2 className="w-3.5 h-3.5 text-[#A80C14]" /> Category
-          </span>
-        </h4>
-
-        <div className="space-y-1.5 text-xs">
-          <button
-            onClick={() => setParam('category', 'All')}
-            className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between font-bold cursor-pointer ${
-              params.category === 'All' ? 'bg-[#A80C14] text-white shadow-xs' : 'text-stone-700 hover:bg-[#FDF2F3]'
-            }`}
-          >
-            <span>All Products</span>
-            <span
-              className={`text-[10px] px-2 py-0.5 rounded-full ${
-                params.category === 'All' ? 'bg-white/20 text-white' : 'bg-[#FDF2F3] text-[#A80C14]'
-              }`}
-            >
-              {catalog.length}
-            </span>
-          </button>
-
-          {mainManagedCategories.map((cat) => {
-            const selected = catActive(cat);
-
-            return (
-              <div key={cat.id} className="space-y-1">
-                <button
-                  onClick={() => setParam('category', selected ? 'All' : cat.name)}
-                  className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between font-bold cursor-pointer ${
-                    selected ? 'bg-[#A80C14] text-white shadow-xs' : 'text-stone-700 hover:bg-[#FDF2F3]'
-                  }`}
-                >
-                  <span className="truncate">{cat.name}</span>
-                  <span
-                    className={`text-[10px] px-2 py-0.5 rounded-full shrink-0 ${
-                      selected ? 'bg-white/20 text-white' : 'bg-[#FDF2F3] text-[#A80C14]'
-                    }`}
-                  >
-                    {countForCategory(cat)}
-                  </span>
-                </button>
-              </div>
-            );
-          })}
-
-          {unmanagedCategories.length > 0 && (
-            <div className="pt-2 mt-1 border-t border-dashed border-stone-200 space-y-1">
-              <p className="px-1 text-[10px] uppercase tracking-wider text-stone-400 font-bold">Other in catalog</p>
-              {unmanagedCategories.map((extra) => {
-                const selected = norm(params.category) === norm(extra.value);
-                return (
-                  <button
-                    key={extra.value}
-                    onClick={() => setParam('category', selected ? 'All' : extra.value)}
-                    className={`w-full text-left px-3 py-2 rounded-xl transition-all flex items-center justify-between font-bold cursor-pointer ${
-                      selected ? 'bg-[#A80C14] text-white shadow-xs' : 'text-stone-600 hover:bg-[#FDF2F3]'
-                    }`}
-                  >
-                    <span className="truncate">{extra.value}</span>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full shrink-0 ${
-                        selected ? 'bg-white/20 text-white' : 'bg-[#FDF2F3] text-[#A80C14]'
-                      }`}
-                    >
-                      {extra.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Price bands */}
-      {facets.prices.length > 0 && (
-        <div className="p-4 bg-white rounded-2xl border border-[#F8D2D5] shadow-xs space-y-3">
-          <h4 className="font-bold text-xs uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
-            <Wallet className="w-3.5 h-3.5 text-[#A80C14]" /> Price Range
-          </h4>
-          <div className="space-y-1 text-xs">
-            <button
-              onClick={() => setParam('price', 'All')}
-              className={`w-full text-left px-3 py-1.5 rounded-xl transition-all font-bold cursor-pointer ${
-                params.price === 'All' ? 'bg-[#A80C14] text-white shadow-xs' : 'text-stone-700 hover:bg-[#FDF2F3]'
-              }`}
-            >
-              Any Price
-            </button>
-            {facets.prices.map((band) => {
-              const selected = params.price === band.value;
-              return (
-                <button
-                  key={band.value}
-                  onClick={() => setParam('price', selected ? 'All' : band.value)}
-                  className={`w-full text-left px-3 py-1.5 rounded-xl transition-all flex items-center justify-between font-bold cursor-pointer ${
-                    selected ? 'bg-[#A80C14] text-white shadow-xs' : 'text-stone-700 hover:bg-[#FDF2F3]'
-                  }`}
-                >
-                  <span>{band.label}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                      selected ? 'bg-white/20 text-white' : 'bg-[#FDF2F3] text-[#A80C14]'
-                    }`}
-                  >
-                    {band.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+    <div>
+      {categoryOptions.length > 0 && (
+        <FilterSection title="Category" icon={<Grid2X2 className="h-4 w-4" />} selected={has('category')} defaultOpen onClear={clear('category')}>
+          <OptionList options={categoryOptions} isOn={on('category')} onToggle={toggle('category')} />
+        </FilterSection>
       )}
 
-      <FacetList
-        title="Color Family"
-        icon={<Palette className="w-3.5 h-3.5 text-[#A80C14]" />}
-        allLabel="All Colors"
-        options={facets.colors}
-        activeValue={params.color}
-        onSelect={pick('color')}
-        searchable
-      />
+      {priceOptions.length > 0 && (
+        <FilterSection title="Price" icon={<Wallet className="h-4 w-4" />} selected={has('price') ? priceLabel : undefined} defaultOpen onClear={clear('price')}>
+          <ChipGroup options={priceOptions} isOn={(v) => params.price === v} onToggle={(v) => setParam('price', params.price === v ? 'All' : v)} />
+        </FilterSection>
+      )}
 
-      <FacetList
-        title="Work Type"
-        icon={<Shirt className="w-3.5 h-3.5 text-[#A80C14]" />}
-        allLabel="All Work Types"
-        options={facets.workTypes}
-        activeValue={params.work}
-        onSelect={pick('work')}
-        searchable
-      />
+      {facets.colors.length > 0 && (
+        <FilterSection title="Colour" icon={<Palette className="h-4 w-4" />} selected={has('color')} defaultOpen onClear={clear('color')}>
+          {swatchColors.length > 0 && <SwatchGrid options={swatchColors} isOn={on('color')} onToggle={toggle('color')} />}
+          {plainColors.length > 0 && (
+            <div className={swatchColors.length > 0 ? 'mt-3' : ''}>
+              <ChipGroup options={plainColors} isOn={on('color')} onToggle={toggle('color')} />
+            </div>
+          )}
+        </FilterSection>
+      )}
 
-      <FacetList
-        title="Occasion"
-        icon={<Tag className="w-3.5 h-3.5 text-[#A80C14]" />}
-        allLabel="All Occasions"
-        options={facets.occasions}
-        activeValue={params.occasion}
-        onSelect={pick('occasion')}
-        searchable
-      />
+      {facets.occasions.length > 0 && (
+        <FilterSection title="Occasion" icon={<Tag className="h-4 w-4" />} selected={has('occasion')} defaultOpen onClear={clear('occasion')}>
+          <OptionList options={facets.occasions} isOn={on('occasion')} onToggle={toggle('occasion')} />
+        </FilterSection>
+      )}
 
-      <FacetList
-        title="Material"
-        icon={<Layers className="w-3.5 h-3.5 text-[#A80C14]" />}
-        allLabel="All Materials"
-        options={facets.materials}
-        activeValue={params.material}
-        onSelect={pick('material')}
-        searchable
-      />
+      {facets.sizes.length > 0 && (
+        <FilterSection title="Size" icon={<Ruler className="h-4 w-4" />} selected={has('size')} onClear={clear('size')}>
+          <ChipGroup options={facets.sizes} isOn={on('size')} onToggle={toggle('size')} />
+        </FilterSection>
+      )}
 
-      <FacetList
-        title="Season"
-        icon={<Sun className="w-3.5 h-3.5 text-[#A80C14]" />}
-        allLabel="All Seasons"
-        options={facets.weathers}
-        activeValue={params.weather}
-        onSelect={pick('weather')}
-      />
+      {facets.workTypes.length > 0 && (
+        <FilterSection title="Work type" icon={<Shirt className="h-4 w-4" />} selected={has('work')} onClear={clear('work')}>
+          <OptionList options={facets.workTypes} isOn={on('work')} onToggle={toggle('work')} />
+        </FilterSection>
+      )}
 
-      <FacetList
-        title="Size"
-        icon={<Ruler className="w-3.5 h-3.5 text-[#A80C14]" />}
-        allLabel="All Sizes"
-        options={facets.sizes}
-        activeValue={params.size}
-        onSelect={pick('size')}
-      />
+      {facets.materials.length > 0 && (
+        <FilterSection title="Material" icon={<Layers className="h-4 w-4" />} selected={has('material')} onClear={clear('material')}>
+          <OptionList options={facets.materials} isOn={on('material')} onToggle={toggle('material')} />
+        </FilterSection>
+      )}
+
+      {facets.weathers.length > 0 && (
+        <FilterSection title="Season" icon={<Sun className="h-4 w-4" />} selected={has('weather')} onClear={clear('weather')}>
+          <ChipGroup options={facets.weathers} isOn={on('weather')} onToggle={toggle('weather')} />
+        </FilterSection>
+      )}
     </div>
   );
 }
@@ -552,7 +526,7 @@ function ShopLoadMore({
         <button
           type="button"
           onClick={onLoadMore}
-          className="px-8 py-3 bg-[#A80C14] hover:bg-[#8C0A10] text-white text-xs font-bold uppercase tracking-wider rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2"
+          className="px-8 py-3 bg-[#2B2112] hover:bg-[#3F3016] text-white text-xs font-bold uppercase tracking-wider rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2"
         >
           <span className="hidden sm:inline">Load More Designs</span>
           <span className="sm:hidden">Load More</span>
@@ -571,7 +545,7 @@ function ShopLoadMore({
       {/* Thin progress bar — how much of the filtered set is on screen */}
       <div className="w-40 h-1 bg-stone-200 rounded-full overflow-hidden" aria-hidden>
         <div
-          className="h-full bg-[#A80C14] rounded-full transition-all duration-300"
+          className="h-full bg-[#2B2112] rounded-full transition-all duration-300"
           style={{ width: `${total === 0 ? 0 : Math.min(100, (showing / total) * 100)}%` }}
         />
       </div>
@@ -809,56 +783,63 @@ function ShopContent() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8 pb-32 lg:pb-12 text-stone-900">
-      {/* Header Title Section */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-[#F8D2D5] pb-6 gap-4">
-        <div>
-          <span className="px-3.5 py-1 bg-[#FDF2F3] text-[#A80C14] text-xs font-bold rounded-full uppercase tracking-wider inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" /> Haute Couture Catalog
-          </span>
-          <h1 className="font-sans text-3xl sm:text-4xl font-extrabold text-stone-900 mt-2">
-            {catParam === 'All' ? 'Complete Collection' : `${catParam} Collection`}
-          </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-1">
+      {/* Title */}
+      <div className="text-center sm:text-left">
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#8A6510] sm:text-xs">
+          <Sparkles className="h-3.5 w-3.5 text-[#C99A2E]" /> The collection
+        </span>
+        <h1 className="mt-1.5 font-serif text-[28px] font-semibold tracking-tight text-[#2B2112] sm:text-4xl">
+          {occasionParam !== 'All' ? occasionParam : catParam === 'All' ? 'Complete Collection' : `${catParam} Collection`}
+        </h1>
+      </div>
+
+      {/* Toolbar: result count, filters (phone) and sort — sticks under the header on phones */}
+      <div className="sticky top-[60px] z-30 -mx-4 border-y border-[#EFE6CC] bg-white/95 px-4 py-2.5 backdrop-blur-md sm:top-[80px] sm:mx-0 sm:rounded-full sm:border sm:px-5 lg:static lg:py-2">
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 truncate text-[12px] text-[#2B2112]/60 sm:text-sm">
             {isBusy ? (
-              <span>Loading the catalog…</span>
+              'Loading the catalog…'
             ) : (
               <>
-                Showing <strong className="text-stone-900 font-bold">1–{visibleCount}</strong> of{' '}
-                {totalFiltered} luxurious modest designs
+                <strong className="font-semibold text-[#2B2112]">{totalFiltered}</strong>
+                <span className="hidden min-[400px]:inline"> {totalFiltered === 1 ? 'design' : 'designs'}</span>
                 {qParam && (
                   <span>
-                    {' '}matching &quot;<strong className="text-[#A80C14]">{qParam}</strong>&quot;
+                    {' '}for &quot;<strong className="text-[#8A6510]">{qParam}</strong>&quot;
                   </span>
                 )}
               </>
             )}
           </p>
-        </div>
 
-        {/* Top Controls: Mobile Filter Drawer Button & Desktop Sorting */}
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-          <button
-            onClick={() => setIsMobileFilterOpen(true)}
-            className="lg:hidden px-4 py-2.5 bg-white border border-[#F8D2D5] text-[#A80C14] text-xs font-bold rounded-full hover:bg-[#FDF2F3] transition-colors shadow-xs flex items-center gap-2 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span>Filters{hasActiveFilters ? ` (${activeChips.length})` : ''}</span>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-stone-500 font-bold uppercase tracking-wider hidden sm:inline">Sort By:</span>
-            <select
-              value={sortParam}
-              onChange={(e) => setParam('sort', e.target.value)}
-              className="px-4 py-2 bg-white border border-[#F8D2D5] rounded-full text-xs font-bold text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#A80C14] shadow-xs cursor-pointer"
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              onClick={() => setIsMobileFilterOpen(true)}
+              className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full bg-[#2B2112] px-4 text-xs font-semibold text-[#F4DE9A] transition-colors hover:bg-[#3F3016] active:scale-95 lg:hidden"
             >
-              <option value="recommended">Recommended</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-              <option value="rating">Top Rated</option>
-              <option value="newest">New Arrivals</option>
-              <option value="discount">Biggest Discount</option>
-            </select>
+              <SlidersHorizontal className="h-4 w-4" />
+              Filters
+              {hasActiveFilters && (
+                <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#E0B04A] px-1 text-[10px] font-bold text-[#2B2112]">{activeChips.length}</span>
+              )}
+            </button>
+
+            <label className="relative flex items-center">
+              <span className="sr-only">Sort by</span>
+              <select
+                value={sortParam}
+                onChange={(e) => setParam('sort', e.target.value)}
+                className="min-h-[40px] cursor-pointer appearance-none rounded-full border border-[#E6D9AE] bg-white py-0 pl-4 pr-9 text-xs font-medium text-[#2B2112] focus:border-[#C99A2E] focus:outline-none"
+              >
+                <option value="recommended">Recommended</option>
+                <option value="price-low">Price: Low to High</option>
+                <option value="price-high">Price: High to Low</option>
+                <option value="rating">Top Rated</option>
+                <option value="newest">New Arrivals</option>
+                <option value="discount">Biggest Discount</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-[#2B2112]/60" />
+            </label>
           </div>
         </div>
       </div>
@@ -886,16 +867,16 @@ function ShopContent() {
             <button
               key={`${chip.key}:${chip.value}`}
               onClick={() => setParam(chip.key, chip.key === 'wishlist' ? 'false' : 'All')}
-              className="pl-3 pr-2 py-1.5 bg-white border border-[#F8D2D5] rounded-full text-[11px] font-bold text-stone-700 hover:border-[#A80C14] hover:text-[#A80C14] transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-[#E0B04A]/60 bg-[#FBF3DF] py-1 pl-3 pr-2 text-[12px] font-medium text-[#2B2112] transition-colors hover:bg-[#F6E9C4]"
             >
-              <span className="text-stone-400 uppercase tracking-wider">{chip.label}:</span>
+              <span className="text-[#8A6510]/80">{chip.label}:</span>
               <span className="truncate max-w-[10rem]">{chip.value}</span>
               <X className="w-3 h-3" />
             </button>
           ))}
           <button
             onClick={handleResetFilters}
-            className="px-3 py-1.5 text-[11px] font-bold text-[#A80C14] hover:underline flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 text-[11px] font-bold text-[#8A6510] hover:underline flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" /> Clear all
           </button>
@@ -905,35 +886,32 @@ function ShopContent() {
       {/* Main Grid: Sidebar Filters + Products Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Desktop Sidebar Filters */}
-        <aside className="hidden lg:block lg:col-span-3 space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-[#F8D2D5]">
-            <h3 className="font-extrabold text-sm uppercase tracking-wider text-stone-900 flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-[#A80C14]" /> Filter Catalog
-            </h3>
-            {hasActiveFilters && (
-              <button
-                onClick={handleResetFilters}
-                className="text-xs text-[#A80C14] hover:underline font-bold flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" /> Reset All
-              </button>
+        <aside className="hidden lg:block lg:col-span-3">
+          <div className="sticky top-[150px] max-h-[calc(100vh-170px)] overflow-y-auto rounded-2xl border border-[#EFE6CC] bg-white p-5 [scrollbar-width:thin]">
+            <div className="mb-4 flex items-center justify-between border-b border-[#EFE6CC] pb-3">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-[#2B2112]">
+                <SlidersHorizontal className="h-4 w-4 text-[#C99A2E]" /> Filters
+              </h3>
+              {hasActiveFilters && (
+                <button onClick={handleResetFilters} className="flex cursor-pointer items-center gap-1 text-xs font-medium text-[#8A6510] hover:underline">
+                  <RotateCcw className="h-3 w-3" /> Clear all
+                </button>
+              )}
+            </div>
+
+            {isEmptyCatalog ? (
+              <p className="px-1 text-xs italic text-stone-400">Filters appear once the catalog has products.</p>
+            ) : (
+              <FilterPanel
+                facets={facets}
+                catalog={catalog}
+                managedCategories={managedCategories}
+                params={panelParams}
+                setParam={setParam}
+                setParams={setParams}
+              />
             )}
           </div>
-
-          {isEmptyCatalog ? (
-            <p className="text-xs text-stone-400 italic px-1">
-              Filters appear once the catalog has products.
-            </p>
-          ) : (
-            <FilterPanel
-              facets={facets}
-              catalog={catalog}
-              managedCategories={managedCategories}
-              params={panelParams}
-              setParam={setParam}
-              setParams={setParams}
-            />
-          )}
         </aside>
 
         {/* Products Grid Section */}
@@ -952,7 +930,7 @@ function ShopContent() {
             <>
               <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
                 {visibleProducts.map((prod) => (
-                  <ProductCard key={prod.id} product={prod} />
+                  <ProductCard key={prod.id} product={prod} selectedColor={colorParam !== 'All' ? colorParam : undefined} />
                 ))}
               </div>
 
@@ -964,8 +942,8 @@ function ShopContent() {
               />
             </>
           ) : (
-            <div className="py-20 text-center bg-white rounded-3xl border border-[#F8D2D5] p-8 space-y-4 shadow-xs">
-              <div className="w-16 h-16 bg-[#FDF2F3] rounded-full flex items-center justify-center mx-auto text-[#A80C14]">
+            <div className="py-20 text-center bg-white rounded-3xl border border-[#EBD9A0] p-8 space-y-4 shadow-xs">
+              <div className="w-16 h-16 bg-[#FFF9EA] rounded-full flex items-center justify-center mx-auto text-[#8A6510]">
                 <Sparkles className="w-8 h-8" />
               </div>
               {isEmptyCatalog ? (
@@ -983,7 +961,7 @@ function ShopContent() {
                   </p>
                   <button
                     onClick={handleResetFilters}
-                    className="px-6 py-2.5 bg-[#A80C14] hover:bg-[#8C0A10] text-white font-bold text-xs uppercase tracking-wider rounded-full transition-colors shadow-sm cursor-pointer"
+                    className="px-6 py-2.5 bg-[#2B2112] hover:bg-[#3F3016] text-white font-bold text-xs uppercase tracking-wider rounded-full transition-colors shadow-sm cursor-pointer"
                   >
                     Clear All Filters
                   </button>
@@ -997,23 +975,20 @@ function ShopContent() {
       {/* Mobile Filter Drawer Modal — same panel as desktop, so the two can
           never drift apart the way the old hardcoded category list did. */}
       {isMobileFilterOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 lg:hidden flex justify-end">
-          <div className="w-full max-w-xs bg-white h-full overflow-y-auto p-6 space-y-6 flex flex-col">
-            <div className="flex items-center justify-between pb-4 border-b border-[#F8D2D5] shrink-0">
-              <h3 className="font-extrabold text-sm uppercase tracking-wider text-stone-900 flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-[#A80C14]" /> Catalog Filters
-              </h3>
-              <button
-                onClick={() => setIsMobileFilterOpen(false)}
-                className="p-1 rounded-full text-stone-400 hover:text-stone-900 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Filters">
+          <button aria-label="Close filters" onClick={() => setIsMobileFilterOpen(false)} className="absolute inset-0 bg-[#2B2112]/55 backdrop-blur-[2px]" />
+          <div className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-[28px] bg-white shadow-[0_-20px_50px_-20px_rgba(43,33,18,0.5)] animate-in slide-in-from-bottom duration-300">
+            <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[#E6D9AE]" />
+            <div className="flex shrink-0 items-center justify-between px-5 pb-3 pt-3">
+              <h3 className="font-serif text-xl text-[#2B2112]">Filters</h3>
+              <button onClick={() => setIsMobileFilterOpen(false)} aria-label="Close" className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#2B2112]/60 hover:bg-[#FBF3DF]">
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1">
+            <div className="flex-1 overflow-y-auto px-5 pb-4">
               {isEmptyCatalog ? (
-                <p className="text-xs text-stone-400 italic">Filters appear once the catalog has products.</p>
+                <p className="text-xs italic text-stone-400">Filters appear once the catalog has products.</p>
               ) : (
                 <FilterPanel
                   facets={facets}
@@ -1026,21 +1001,21 @@ function ShopContent() {
               )}
             </div>
 
-            <div className="pt-4 border-t border-[#F8D2D5] flex gap-2 shrink-0">
+            <div className="flex shrink-0 gap-3 border-t border-[#EFE6CC] bg-white px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
               <button
                 onClick={() => {
                   handleResetFilters();
                   setIsMobileFilterOpen(false);
                 }}
-                className="flex-1 py-3 bg-stone-100 text-stone-800 font-bold text-xs rounded-full cursor-pointer"
+                className="min-h-[48px] flex-1 cursor-pointer rounded-full border border-[#E0B04A]/60 text-sm font-medium text-[#2B2112]"
               >
                 Reset
               </button>
               <button
                 onClick={() => setIsMobileFilterOpen(false)}
-                className="flex-1 py-3 bg-[#A80C14] text-white font-bold text-xs rounded-full shadow-md cursor-pointer"
+                className="min-h-[48px] flex-[1.6] cursor-pointer rounded-full bg-[#2B2112] text-sm font-medium tracking-wide text-[#F4DE9A]"
               >
-                Show {filteredProducts.length} Results
+                Show {filteredProducts.length} {filteredProducts.length === 1 ? 'design' : 'designs'}
               </button>
             </div>
           </div>

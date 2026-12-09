@@ -7,7 +7,6 @@ import { formatCurrency } from '@/lib/utils';
 import { useCart } from '@/context/CartContext';
 import { useToast } from '@/components/ui/Toast';
 import { useAnalytics } from '@/context/AnalyticsContext';
-import { useRouter } from 'next/navigation';
 import { ProductZoomModal } from '@/components/product/ProductZoomModal';
 
 interface ProductVariationsGridProps {
@@ -27,7 +26,6 @@ export function ProductVariationsGrid({
   selectedSize,
   onSelectVariation,
 }: ProductVariationsGridProps) {
-  const router = useRouter();
   const { addToCart } = useCart();
   const { showToast } = useToast();
   const { trackEvent } = useAnalytics();
@@ -181,31 +179,13 @@ export function ProductVariationsGrid({
 
     showToast({
       type: 'cart',
-      title: 'Added to Cart',
-      subtitle: `${product.name} - ${item.colorName} (${item.code})`,
+      title: 'Added to cart',
+      subtitle: `${product.name} · ${item.colorName}`,
       image: item.imageUrl,
       price: item.price,
       actionLink: '/cart',
-      actionText: 'Checkout',
+      actionText: 'View cart',
     });
-  };
-
-  const handleBuyNow = (item: VariationDisplayItem) => {
-    if (item.stock <= 0) return;
-    trackEvent('begin_checkout', {
-      source: 'variation_buy_now',
-      productId: product.id,
-      price: item.price,
-      color: item.colorName,
-      size: item.size,
-    });
-    const params = new URLSearchParams({
-      buyNow: product.id,
-      color: item.colorName,
-      size: item.size,
-      qty: '1',
-    });
-    router.push(`/checkout?${params.toString()}`);
   };
 
   const handleOpenZoom = (item: VariationDisplayItem) => {
@@ -221,7 +201,7 @@ export function ProductVariationsGrid({
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 sm:mb-8">
         <div className="flex items-baseline gap-2">
-          <span className="text-xl sm:text-2xl font-bold text-pink-600">
+          <span className="text-xl sm:text-2xl font-bold text-[#8A6510]">
             {filteredVariations.length}
           </span>
           <h2 className="text-lg sm:text-xl font-bold text-stone-900 tracking-tight">
@@ -257,7 +237,7 @@ export function ProductVariationsGrid({
           <p className="text-stone-500 text-sm">No options match &quot;{searchQuery}&quot;</p>
           <button
             onClick={() => setSearchQuery('')}
-            className="mt-3 text-xs font-semibold text-pink-600 hover:underline"
+            className="mt-3 text-xs font-semibold text-[#8A6510] hover:underline"
           >
             Clear Search Filter
           </button>
@@ -278,7 +258,6 @@ export function ProductVariationsGrid({
                 isSelected={isSelected}
                 onSelect={onSelectVariation}
                 onAddToCart={handleAddToCart}
-                onBuyNow={handleBuyNow}
                 onOpenZoom={handleOpenZoom}
               />
             );

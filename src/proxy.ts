@@ -113,7 +113,21 @@ export function proxy(req: NextRequest) {
       return unauthorized('Admin session required');
     }
 
+    // Admin-only for EVERY method (reads expose coupon codes, pending reviews
+    // with author names, and the blocked-IP list). The storefront never calls these.
+    if (
+      (pathname === '/api/reviews' ||
+        pathname === '/api/promotions' ||
+        pathname.startsWith('/api/security')) &&
+      !hasAdminSession(req)
+    ) {
+      return unauthorized('Admin session required');
+    }
+
     if (isMutation) {
+      // Public review submission lives under /api/products/<id>/reviews; it must
+      // stay reachable for guests even though /api/products mutations are admin-only.
+      const isReviewSubmit = method === 'POST' && /^\/api\/products\/[^/]+\/reviews\/?$/.test(pathname);
       const isOrderMutation = pathname === '/api/orders'; // PATCH order status etc.
       const isPromotionValidate = pathname === '/api/promotions/validate';
       const isAdminOnlyApi =
@@ -122,7 +136,10 @@ export function proxy(req: NextRequest) {
         pathname === '/api/revalidate' ||
         pathname === '/api/settings' ||
         pathname.startsWith('/api/security') ||
-        pathname.startsWith('/api/products') ||
+        (pathname.startsWith('/api/products') && !isReviewSubmit) ||
+        pathname.startsWith('/api/promotion-banners') ||
+        pathname.startsWith('/api/reviews') ||
+        pathname.startsWith('/api/images') ||
         pathname.startsWith('/api/categories') ||
         pathname.startsWith('/api/hero-slides') ||
         pathname.startsWith('/api/delivery-zones') ||

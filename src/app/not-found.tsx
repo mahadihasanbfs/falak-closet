@@ -1,6 +1,13 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, Compass, ShoppingBag } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
+
+export const metadata: Metadata = {
+  title: 'Page not found',
+  description: 'This page is no longer available. Browse the latest Falak Closet hijab collection.',
+  robots: { index: false, follow: true }
+};
 
 export default function NotFound() {
   return (

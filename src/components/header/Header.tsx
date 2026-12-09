@@ -31,8 +31,8 @@ function SafeImage({ src, alt, className }: { src: string; alt: string; classNam
 
   if (hasError || !imgSrc) {
     return (
-      <div className="w-full h-full bg-[#0D153A]/10 flex flex-col items-center justify-center p-1 text-center text-[#0D153A]">
-        <Sparkles className="w-4 h-4 text-[#A80C14]" />
+      <div className="w-full h-full bg-[#2B2112]/10 flex flex-col items-center justify-center p-1 text-center text-[#2B2112]">
+        <Sparkles className="w-4 h-4 text-[#2B2112]" />
         <span className="text-[8px] font-bold mt-0.5 font-mono line-clamp-1">{alt}</span>
       </div>
     );
@@ -143,67 +143,56 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#F8D2D5]/80 shadow-xs">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md shadow-[0_1px_0_0_#E0B04A55]">
       {/* Main Top Header Bar */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-[60px] sm:h-20 gap-2 sm:gap-4">
 
           {/* Brand Logo */}
           <div className="shrink-0">
             <Logo variant="normal" size="md" />
           </div>
 
-          {/* Centered Search Pill Input - Only visible on Desktop (lg:) screens */}
-          <div className="hidden lg:block flex-1 max-w-xl mx-6 relative">
-            <form onSubmit={handleSearchSubmit} className="relative flex items-center">
+          {/* Desktop search */}
+          <div className="hidden lg:block flex-1 max-w-2xl mx-8 relative">
+            <form onSubmit={handleSearchSubmit} role="search" className="relative flex items-center">
+              <Search className="absolute left-4 w-[18px] h-[18px] text-[#9A7416] pointer-events-none" strokeWidth={2} />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setIsSearchFocused(true)}
                 onBlur={() => setTimeout(() => setIsSearchFocused(false), 250)}
-                placeholder="Search abayas, hijabs, colors (emerald, black)..."
+                placeholder="Search hijabs, colours…"
                 aria-label="Search store products"
-                className="w-full pl-5 pr-12 py-2.5 min-h-[44px] bg-white border border-[#A80C14] focus:border-[#A80C14] rounded-full text-sm text-[#0D153A] placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#A80C14]/10 transition-all shadow-xs"
+                className="w-full h-12 pl-12 pr-28 bg-[#F8F0DA] border border-transparent hover:border-[#E0B04A]/70 focus:bg-white focus:border-[#E0B04A] rounded-full text-[15px] text-[#2B2112] placeholder:text-stone-500 focus:outline-none focus:ring-4 focus:ring-[#E0B04A]/25 transition-all"
               />
-
-              {searchQuery ? (
+              {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-stone-400 hover:text-[#A80C14] transition-colors cursor-pointer"
+                  className="absolute right-[88px] w-7 h-7 flex items-center justify-center rounded-full text-stone-400 hover:text-[#2B2112] hover:bg-stone-100 transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
-              ) : (
-                <button
-                  type="submit"
-                  aria-label="Search products"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-[#A80C14] hover:scale-110 transition-transform cursor-pointer"
-                >
-                  <Search className="w-4.5 h-4.5" />
-                </button>
               )}
+              <button
+                type="submit"
+                className="absolute right-1.5 h-9 px-5 rounded-full bg-[#2B2112] hover:bg-[#3F3016] text-[#F4DE9A] text-sm font-semibold shadow-sm hover:brightness-105 transition cursor-pointer"
+              >
+                Search
+              </button>
             </form>
 
-            {/* Desktop Autocomplete Dropdown */}
+            {/* Autocomplete dropdown */}
             {isSearchFocused && searchResults.length > 0 && (
-              <div className="absolute left-0 top-full mt-2.5 w-[480px] max-w-xl bg-white border border-[#F8D2D5] rounded-2xl shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200 font-sans">
+              <div className="absolute left-0 right-0 top-full mt-3 bg-white border border-[#E0B04A]/40 rounded-2xl shadow-[0_20px_50px_-12px_rgba(13,21,58,0.25)] overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                <p className="px-5 pt-4 pb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9A7416]">
+                  {searchResults.length} {searchResults.length === 1 ? 'result' : 'results'}
+                </p>
 
-                {/* Header Meta Bar */}
-                <div className="px-3.5 py-2.5 bg-[#FDF2F3]/55 border-b border-[#F8D2D5]/60 text-xs font-bold text-[#A80C14] uppercase tracking-wider flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 font-serif">
-                    <Sparkles className="w-3.5 h-3.5 text-[#A80C14]" />
-                    <span>Product Suggestions</span>
-                  </span>
-                  <span className="font-mono text-[10px] bg-white px-2.5 py-0.5 rounded-full border border-[#F8D2D5] text-[#A80C14]">
-                    {searchResults.length} {searchResults.length === 1 ? 'Item' : 'Items'} Found
-                  </span>
-                </div>
-
-                {/* Results List */}
-                <div className="divide-y divide-[#FDF2F3] max-h-[70vh] overflow-y-auto">
+                <div className="max-h-[60vh] overflow-y-auto px-2 pb-2">
                   {searchResults.map((prod) => {
                     const matchedVar = getMatchedVariation(prod, searchQuery);
                     const displayImage = matchedVar?.image || prod.images?.[0] || '';
@@ -213,59 +202,37 @@ export function Header() {
                         key={prod.id}
                         href={matchedVar?.colorName ? `/product/${prod.slug}?color=${encodeURIComponent(matchedVar.colorName)}` : `/product/${prod.slug}`}
                         onClick={() => setIsSearchFocused(false)}
-                        className="flex items-center gap-3 p-3 hover:bg-[#FDF2F3]/70 transition-colors group text-left cursor-pointer"
+                        className="flex items-center gap-4 p-2.5 rounded-xl hover:bg-[#F8F0DA] transition-colors group cursor-pointer"
                       >
-                        {/* Thumbnail Image */}
-                        <div className="relative w-14 h-16 rounded-xl overflow-hidden bg-stone-100 shrink-0 border border-[#F8D2D5]/80 shadow-xs">
+                        <div className="relative w-14 h-[72px] rounded-lg overflow-hidden bg-stone-100 shrink-0">
                           <SafeImage src={displayImage} alt={prod.name} className="object-cover group-hover:scale-105 transition-transform duration-300" />
                         </div>
 
-                        {/* Title, Category & Color Swatch Info */}
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <p className="font-sans font-bold text-sm text-[#0D153A] group-hover:text-[#A80C14] transition-colors line-clamp-1">
-                            {prod.name}
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-[15px] text-[#2B2112] line-clamp-1">{prod.name}</p>
+                          <p className="mt-0.5 text-xs text-stone-500 line-clamp-1">
+                            {prod.category}{prod.code ? ` · ${prod.code}` : ''}
                           </p>
-
-                          {/* Matched Color Variation Badge */}
                           {matchedVar ? (
-                            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#FDF2F3] text-[#A80C14] border border-[#F8D2D5] rounded-md text-xs font-bold">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full border border-stone-300 shrink-0 shadow-xs"
-                                style={{ backgroundColor: matchedVar.hex }}
-                              />
-                              <span className="truncate">Variation: {matchedVar.colorName}</span>
-                            </div>
+                            <span className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-stone-600">
+                              <span className="w-3 h-3 rounded-full border border-stone-300 shrink-0" style={{ backgroundColor: matchedVar.hex }} />
+                              {matchedVar.colorName}
+                            </span>
                           ) : (
-                            /* Available Colors Swatches Preview */
                             prod.colors && prod.colors.length > 0 && (
-                              <div className="flex items-center gap-1 pt-0.5">
-                                <span className="text-[9px] text-stone-500 font-bold">Colors:</span>
+                              <span className="mt-1.5 flex items-center gap-1">
                                 {prod.colors.slice(0, 5).map((c) => (
-                                  <span
-                                    key={c.name}
-                                    className="w-2.5 h-2.5 rounded-full border border-stone-300 shadow-xs shrink-0"
-                                    style={{ backgroundColor: c.hex }}
-                                    title={c.name}
-                                  />
+                                  <span key={c.name} className="w-3 h-3 rounded-full border border-stone-300 shrink-0" style={{ backgroundColor: c.hex }} title={c.name} />
                                 ))}
-                              </div>
+                              </span>
                             )
                           )}
-
-                          <p className="text-[10px] text-stone-500 font-mono">
-                            {prod.category} {prod.code ? `• Code: ${prod.code}` : ''}
-                          </p>
                         </div>
 
-                        {/* Price Column */}
-                        <div className="text-right shrink-0">
-                          <span className="font-extrabold text-sm text-[#A80C14] font-mono block">
-                            {formatCurrency(prod.price)}
-                          </span>
+                        <div className="text-right shrink-0 pr-2">
+                          <span className="block font-semibold text-[15px] text-[#2B2112]">{formatCurrency(prod.price)}</span>
                           {prod.originalPrice > prod.price && (
-                            <span className="text-[10px] text-stone-400 line-through font-mono block">
-                              {formatCurrency(prod.originalPrice)}
-                            </span>
+                            <span className="block text-xs text-stone-400 line-through">{formatCurrency(prod.originalPrice)}</span>
                           )}
                         </div>
                       </Link>
@@ -273,41 +240,65 @@ export function Header() {
                   })}
                 </div>
 
-                {/* Footer Link to Full Shop Search Results */}
                 <button
                   type="button"
                   onClick={handleSearchSubmit}
-                  className="w-full py-3 bg-[#A80C14] hover:bg-[#8C0A10] text-white font-bold text-xs text-center transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-inner"
+                  className="w-full flex items-center justify-center gap-2 py-3.5 border-t border-[#E0B04A]/40 bg-[#F8F0DA] hover:bg-[#E0B04A]/30 text-sm font-semibold text-[#2B2112] transition-colors cursor-pointer"
                 >
-                  <span>View All Search Results for &quot;{searchQuery}&quot;</span>
-                  <span>→</span>
+                  See all results for “{searchQuery}”
+                  <span aria-hidden>→</span>
                 </button>
-
               </div>
             )}
           </div>
 
           {/* Right Header Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-0 sm:gap-2 -mr-2.5 sm:mr-0">
             {/* Mobile Search Icon Button */}
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('open-mobile-search'))}
-              className="lg:hidden p-2.5 text-[#0D153A] hover:text-[#A80C14] transition-colors rounded-full hover:bg-[#FDF2F3] cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+              className="lg:hidden h-11 w-11 text-[#2B2112] transition-colors rounded-full hover:bg-[#FBF3DF] cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
               aria-label="Open mobile search"
             >
-              <Search className="w-5.5 h-5.5 stroke-[2]" />
+              <Search className="w-[22px] h-[22px]" strokeWidth={1.7} />
             </button>
 
-            {/* Cart Icon - Only visible on Desktop (lg:) screens */}
+            {/* Cart - phone */}
+            <Link
+              href="/cart"
+              aria-label="Shopping Cart"
+              className="lg:hidden relative flex h-11 w-11 items-center justify-center rounded-full text-[#2B2112] transition-colors hover:bg-[#FBF3DF] active:scale-95 shrink-0"
+            >
+              <ShoppingBag className="w-[22px] h-[22px]" strokeWidth={1.7} />
+              {cartCount > 0 && (
+                <span className="absolute right-0.5 top-0.5 min-w-[18px] h-[18px] px-1 bg-[#2B2112] text-[#F4DE9A] text-[10px] font-bold rounded-full flex items-center justify-center">
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+
+            {/* Account - desktop */}
+            <Link
+              href="/account"
+              className="hidden lg:flex items-center gap-2 h-11 pl-1.5 pr-4 rounded-full text-sm font-semibold text-[#2B2112] hover:bg-[#FFF9EA] transition-colors"
+            >
+              <span className="w-8 h-8 rounded-full bg-[#FBF3DF] text-[#2B2112] flex items-center justify-center">
+                <User className="w-4 h-4" />
+              </span>
+              <span>{userName ? userName : 'Login'}</span>
+            </Link>
+
+            {/* Cart - desktop */}
             <Link
               href={'/cart'}
-              className="hidden lg:flex relative p-2.5 text-[#0D153A] hover:text-[#A80C14] transition-colors rounded-full hover:bg-[#FDF2F3] cursor-pointer items-center gap-1.5 shrink-0"
+              className="hidden lg:flex relative h-11 items-center gap-2 pl-4 pr-5 rounded-full bg-[#2B2112] hover:bg-[#3F3016] text-[#F4DE9A] text-sm font-semibold shadow-sm hover:brightness-105 transition shrink-0"
               aria-label="Shopping Cart"
             >
-              <ShoppingBag className="w-6 h-6 stroke-[1.8]" />
+              <ShoppingBag className="w-5 h-5 text-[#E0B04A]" strokeWidth={1.8} />
+              <span>Cart</span>
               {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-[#A80C14] text-white text-xs font-bold rounded-full flex items-center justify-center shadow-xs">
+                <span className="min-w-5 h-5 px-1.5 bg-[#E0B04A] text-[#2B2112] text-xs font-bold rounded-full flex items-center justify-center">
                   {cartCount}
                 </span>
               )}
@@ -316,67 +307,38 @@ export function Header() {
         </div>
       </div>
 
-      {/* Desktop Pill Navigation Row */}
-      <div className="hidden lg:block bg-white border-t border-[#F8D2D5]/60 py-3">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-          <nav className="flex items-center gap-3">
-            {/* Home Pill */}
-            <Link
-              href="/"
-              className={`px-5 py-2 rounded-full text-sm font-semibold flex items-center gap-2 transition-all ${pathname === '/'
-                ? 'bg-[#A80C14] text-white shadow-xs'
-                : 'bg-white hover:bg-[#FDF2F3]/60 border border-stone-200 text-[#0D153A] hover:text-[#A80C14]'
-                }`}
-            >
-              <Home className="w-4 h-4" />
-              <span>Home</span>
-            </Link>
+      {/* Desktop navigation row */}
+      <div className="hidden lg:block bg-white border-t border-[#E0B04A]/30">
+        <div className="max-w-7xl mx-auto px-8">
+          <nav className="flex items-center justify-center gap-12" aria-label="Main">
+            {[
+              { href: '/', label: 'Home' },
+              { href: '/shop', label: 'Shop' },
+              { href: '/live-promotions', label: 'Live Promotions' },
+              { href: '/track', label: 'Track Order' }
+            ].map(({ href, label }) => {
+              const active = pathname === href;
+              const link = (
+                <Link
+                  href={href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`group/link relative block py-4 text-[13px] uppercase tracking-[0.16em] transition-colors ${
+                    active ? 'font-semibold text-[#2B2112]' : 'font-medium text-[#2B2112]/65 hover:text-[#2B2112]'
+                  }`}
+                >
+                  {label}
+                  <span
+                    aria-hidden
+                    className={`absolute inset-x-0 bottom-0 h-0.5 origin-center bg-[#E0B04A] transition-transform duration-300 ${
+                      active ? 'scale-x-100' : 'scale-x-0 group-hover/link:scale-x-100'
+                    }`}
+                  />
+                </Link>
+              );
 
-            {/* Shop Pill */}
-            <Link
-              href="/shop"
-              className={`px-5 py-2 rounded-full text-sm font-medium flex items-center gap-2 transition-all ${pathname === '/shop'
-                ? 'bg-[#A80C14] text-white shadow-xs font-semibold'
-                : 'bg-white hover:bg-[#FDF2F3]/60 border border-stone-200 text-[#0D153A] hover:text-[#A80C14]'
-                }`}
-            >
-              <LayoutGrid className="w-4 h-4" />
-              <span>Shop</span>
-            </Link>
-
-            {/* Live Promotions Pill */}
-            <Link
-              href="/live-promotions"
-              className={`px-5 py-2 rounded-full text-sm font-medium flex items-center gap-2 transition-all ${pathname === '/live-promotions'
-                ? 'bg-[#A80C14] text-white shadow-xs font-semibold'
-                : 'bg-white hover:bg-[#FDF2F3]/60 border border-stone-200 text-[#0D153A] hover:text-[#A80C14]'
-                }`}
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>Live Promotions</span>
-            </Link>
-
-            {/* Track Order Pill */}
-            <Link
-              href="/track"
-              className={`px-5 py-2 rounded-full text-sm font-medium flex items-center gap-2 transition-all ${pathname === '/track'
-                ? 'bg-[#A80C14] text-white shadow-xs font-semibold'
-                : 'bg-white hover:bg-[#FDF2F3]/60 border border-stone-200 text-[#0D153A] hover:text-[#A80C14]'
-                }`}
-            >
-              <Truck className="w-4 h-4" />
-              <span>Track Order</span>
-            </Link>
+              return <React.Fragment key={href}>{link}</React.Fragment>;
+            })}
           </nav>
-
-          {/* Login Pill Right Side */}
-          <Link
-            href="/account"
-            className="px-5 py-2 rounded-full text-sm font-medium bg-white hover:bg-[#FDF2F3]/60 border border-stone-200 text-[#0D153A] hover:text-[#A80C14] flex items-center gap-2 transition-all"
-          >
-            <User className="w-4 h-4 text-[#A80C14]" />
-            <span>{userName ? userName : 'Login'}</span>
-          </Link>
         </div>
       </div>
     </header>

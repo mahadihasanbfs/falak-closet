@@ -4,7 +4,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Search, LayoutGrid, ShoppingBag, User, X, Sparkles, Clock, Trash2 } from 'lucide-react';
+import { Search, X, Sparkles, Clock } from 'lucide-react';
+import { HomeIcon, ShopIcon, BagIcon, UserIcon } from './NavIcons';
 import { useCart } from '@/context/CartContext';
 import { Product } from '@/data/products';
 import { formatCurrency } from '@/lib/utils';
@@ -51,8 +52,8 @@ function SafeImage({ src, alt, className }: { src: string; alt: string; classNam
 
   if (hasError || !imgSrc) {
     return (
-      <div className="w-full h-full bg-[#0D153A]/10 flex flex-col items-center justify-center p-1 text-center text-[#0D153A]">
-        <Sparkles className="w-4 h-4 text-[#A80C14]" />
+      <div className="w-full h-full bg-[#2B2112]/10 flex flex-col items-center justify-center p-1 text-center text-[#2B2112]">
+        <Sparkles className="w-4 h-4 text-[#8A6510]" />
         <span className="text-[8px] font-bold mt-0.5 font-mono line-clamp-1">{alt}</span>
       </div>
     );
@@ -104,6 +105,21 @@ export function MobileBottomNav() {
     setRecentSearches(loadRecentSearches());
   }, []);
 
+  // Real colours from the live catalog, most used first.
+  const catalogColors = useMemo(() => {
+    const map = new Map<string, { name: string; hex: string; n: number }>();
+    for (const p of allStoreProducts) {
+      for (const c of p.colors ?? []) {
+        const key = c.name.trim().toLowerCase();
+        if (!key) continue;
+        const cur = map.get(key);
+        if (cur) cur.n += 1;
+        else map.set(key, { name: c.name.trim(), hex: c.hex || '#cccccc', n: 1 });
+      }
+    }
+    return [...map.values()].sort((a, b) => b.n - a.n).slice(0, 12);
+  }, [allStoreProducts]);
+
   // Results are pure derived state — no effect needed.
   const searchResults = useMemo<Product[]>(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -119,7 +135,7 @@ export function MobileBottomNav() {
       const matchVar = p.variations?.some((v) => v.colorName.toLowerCase().includes(q) || (v.colorHex && v.colorHex.toLowerCase().includes(q)) || (v.size && v.size.toLowerCase() === q));
 
       return matchName || matchCategory || matchMaterial || matchWork || matchCode || matchColor || matchVar;
-    }).slice(0, 6);
+    }).slice(0, 8);
   }, [searchQuery, allStoreProducts]);
 
   // While the fullscreen search sheet is open: lock background scroll and
@@ -159,7 +175,8 @@ export function MobileBottomNav() {
     setIsSearchOpen(false);
   }, [pathname]);
 
-  if (pathname?.startsWith('/admin') || pathname?.startsWith('/landing')) {
+  // The product page has its own sticky Add / Buy bar; stacking two bars wastes a fifth of a phone screen.
+  if (pathname?.startsWith('/admin') || pathname?.startsWith('/landing') || pathname?.startsWith('/product/')) {
     return null;
   }
 
@@ -226,11 +243,11 @@ export function MobileBottomNav() {
   };
 
   const navItems = [
-    { id: 'home', label: 'Home', href: '/', icon: Home },
+    { id: 'home', label: 'Home', href: '/', icon: HomeIcon },
     { id: 'whatsapp', label: 'WhatsApp', href: 'https://wa.me/8801799775487?text=Hello%2C%20I%20have%20a%20question%20about%20Falak%20Closet', icon: WhatsAppIcon, isExternal: true },
-    { id: 'shop', label: 'Shop', href: '/shop', icon: LayoutGrid },
-    { id: 'cart', label: 'Cart', href: '/cart', icon: ShoppingBag },
-    { id: 'account', label: 'Account', href: '/account', icon: User }
+    { id: 'shop', label: 'Shop', href: '/shop', icon: ShopIcon },
+    { id: 'cart', label: 'Cart', href: '/cart', icon: BagIcon },
+    { id: 'account', label: 'Account', href: '/account', icon: UserIcon }
   ];
 
   return (
@@ -238,195 +255,182 @@ export function MobileBottomNav() {
       {/* Mobile Search Modal Sheet */}
       {isSearchOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 flex flex-col bg-white animate-in fade-in slide-in-from-bottom duration-200"
+          className="lg:hidden fixed inset-0 z-[70] flex flex-col bg-white animate-in fade-in slide-in-from-bottom duration-200"
           role="dialog"
           aria-modal="true"
           aria-label="Search products"
         >
-          {/* Header */}
-          <div className="px-4 py-3 bg-white border-b border-[#F8D2D5]/60 flex items-center justify-between gap-3 shadow-xs">
-            <form onSubmit={handleSearchSubmit} className="flex-1 relative flex items-center">
+          {/* Search bar */}
+          <div className="flex items-center gap-2 border-b border-[#EFE6CC] bg-[#FFFDF8] px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+            <form onSubmit={handleSearchSubmit} className="relative flex flex-1 items-center">
+              <Search className="pointer-events-none absolute left-4 h-[18px] w-[18px] text-[#8A6510]" strokeWidth={1.8} />
               <input
                 type="text"
+                inputMode="search"
+                enterKeyHint="search"
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search abayas, hijabs, colors (emerald, black)..."
+                placeholder="Search hijabs or colours"
                 aria-label="Search products"
-                className="w-full min-h-[44px] pl-4 pr-10 py-2 bg-white border border-[#F8D2D5] rounded-full text-xs text-[#0D153A] placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#A80C14]/30"
+                className="h-12 w-full rounded-full border border-[#E0B04A]/60 bg-[#FBF6E9] pl-11 pr-11 text-[15px] text-[#2B2112] placeholder:text-[#2B2112]/40 focus:border-[#C99A2E] focus:outline-none focus:ring-2 focus:ring-[#C99A2E]/20"
               />
-              {searchQuery ? (
+              {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-stone-400 hover:text-[#A80C14] hover:bg-[#FDF2F3] transition-colors cursor-pointer"
+                  className="absolute right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#2B2112]/10 text-[#2B2112]/70 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              ) : (
-                <button type="submit" aria-label="Submit search" className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-[#A80C14] cursor-pointer">
-                  <Search className="w-4 h-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </form>
-
             <button
               onClick={() => setIsSearchOpen(false)}
-              className="min-h-[44px] px-2 text-stone-600 hover:text-[#A80C14] font-bold text-xs cursor-pointer"
+              className="h-12 px-2 text-[14px] font-medium text-[#2B2112]/70 cursor-pointer"
             >
               Cancel
             </button>
           </div>
 
-          {/* Search Results List */}
-          <div className="flex-1 overflow-y-auto overscroll-contain p-4 divide-y divide-[#F8D2D5]/40">
+          <div className="flex-1 overflow-y-auto overscroll-contain bg-white px-4 pb-6">
             {searchResults.length > 0 ? (
-              searchResults.map((prod) => {
-                const matchedVar = getMatchedVariation(prod, searchQuery);
-                const displayImage = matchedVar?.image || prod.images?.[0] || '';
-
-                return (
-                  <Link
-                    key={prod.id}
-                    href={matchedVar?.colorName ? `/product/${prod.slug}?color=${encodeURIComponent(matchedVar.colorName)}` : `/product/${prod.slug}`}
-                    onClick={() => {
-                      setRecentSearches(saveRecentSearch(searchQuery));
-                      stripSheetHistoryMarker();
-                      setIsSearchOpen(false);
-                    }}
-                    className="flex items-center gap-3 py-3 -mx-2 px-2 rounded-xl hover:bg-[#FDF2F3] transition-colors group text-left active:scale-[0.98]"
-                  >
-                    <div className="relative w-12 h-14 rounded-xl overflow-hidden bg-stone-100 shrink-0 border border-[#F8D2D5] shadow-xs">
-                      <SafeImage src={displayImage} alt={prod.name} className="object-cover" />
-                    </div>
-
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <p className="font-serif font-bold text-xs text-[#0D153A] line-clamp-1">
-                        {prod.name}
-                      </p>
-
-                      {matchedVar ? (
-                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#A80C14]/10 border border-[#A80C14]/30 rounded-md text-[10px] font-bold text-[#A80C14]">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full border border-stone-300 shrink-0 shadow-xs"
-                            style={{ backgroundColor: matchedVar.hex }}
-                          />
-                          <span className="truncate">Variation: {matchedVar.colorName}</span>
-                        </div>
-                      ) : (
-                        prod.colors && prod.colors.length > 0 && (
-                          <div className="flex items-center gap-1 pt-0.5">
-                            <span className="text-[9px] text-stone-500 font-bold">Colors:</span>
-                            {prod.colors.slice(0, 5).map((c) => (
-                              <span
-                                key={c.name}
-                                className="w-2.5 h-2.5 rounded-full border border-stone-300 shadow-xs shrink-0"
-                                style={{ backgroundColor: c.hex }}
-                                title={c.name}
-                              />
-                            ))}
+              <>
+                <p className="pb-1 pt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8A6510]">
+                  {searchResults.length} result{searchResults.length > 1 ? 's' : ''}
+                </p>
+                <ul className="divide-y divide-[#EFE6CC]">
+                  {searchResults.map((prod) => {
+                    const matchedVar = getMatchedVariation(prod, searchQuery);
+                    const displayImage = matchedVar?.image || prod.images?.[0] || '';
+                    return (
+                      <li key={prod.id}>
+                        <Link
+                          href={matchedVar?.colorName ? `/product/${prod.slug}?color=${encodeURIComponent(matchedVar.colorName)}` : `/product/${prod.slug}`}
+                          onClick={() => {
+                            setRecentSearches(saveRecentSearch(searchQuery));
+                            stripSheetHistoryMarker();
+                            setIsSearchOpen(false);
+                          }}
+                          className="flex items-center gap-3.5 py-3 active:bg-[#FBF3DF]"
+                        >
+                          <div className="relative h-[72px] w-[60px] shrink-0 overflow-hidden rounded-lg border border-[#E6D9AE] bg-[#FBF6E9] ring-1 ring-inset ring-[#E0B04A]/30">
+                            <SafeImage src={displayImage} alt={prod.name} className="object-cover" />
                           </div>
-                        )
-                      )}
-
-                      <p className="text-[10px] text-stone-500 font-mono">
-                        {prod.category} {prod.code ? `• Code: ${prod.code}` : ''}
-                      </p>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <span className="font-extrabold text-xs text-[#A80C14] font-mono block">
-                        {formatCurrency(prod.price)}
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 font-serif text-[16px] leading-snug text-[#2B2112]">{prod.name}</p>
+                            {matchedVar ? (
+                              <p className="mt-1 flex items-center gap-1.5 text-[12px] text-[#2B2112]/65">
+                                <span className="h-3 w-3 shrink-0 rounded-full border border-black/15" style={{ backgroundColor: matchedVar.hex }} />
+                                <span className="truncate">{matchedVar.colorName}</span>
+                              </p>
+                            ) : (
+                              prod.colors && prod.colors.length > 1 && (
+                                <p className="mt-1 text-[12px] text-[#2B2112]/55">{prod.colors.length} colours</p>
+                              )
+                            )}
+                            <p className="mt-1 font-serif text-[16px] font-semibold text-[#8A6510]">{formatCurrency(prod.price)}</p>
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             ) : searchQuery.trim() ? (
-              <div className="py-12 text-center space-y-2">
-                <Search className="w-6 h-6 text-stone-300 mx-auto" />
-                <p className="text-xs font-bold text-stone-700">
-                  No matching products found
-                </p>
-                <p className="text-[11px] text-stone-500">
-                  Try a color (emerald), fabric (georgette) or product code.
-                </p>
+              <div className="py-16 text-center">
+                <Search className="mx-auto h-7 w-7 text-[#C99A2E]" strokeWidth={1.4} />
+                <p className="mt-3 font-serif text-[18px] text-[#2B2112]">Nothing found for “{searchQuery.trim()}”</p>
+                <p className="mt-1 text-[13px] text-[#2B2112]/60">Try a colour, like black or olive.</p>
+                <Link
+                  href="/shop"
+                  onClick={() => { stripSheetHistoryMarker(); setIsSearchOpen(false); }}
+                  className="mt-5 inline-flex h-11 items-center rounded-full bg-[#2B2112] px-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F4DE9A]"
+                >
+                  Browse all hijabs
+                </Link>
               </div>
             ) : (
-              <div className="space-y-5 pt-1">
-                {/* Recent Searches — quick re-runs of what the shopper looked for */}
+              <div className="space-y-7 pt-5">
                 {recentSearches.length > 0 && (
-                  <div className="space-y-2.5">
+                  <section>
                     <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-bold text-[#0D153A] uppercase tracking-wider flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-[#A80C14]" /> Recent Searches
-                      </p>
-                      <button
-                        onClick={handleClearRecents}
-                        className="flex items-center gap-1 text-[10px] font-bold text-stone-400 hover:text-[#A80C14] transition-colors cursor-pointer min-h-[32px] px-1"
-                        aria-label="Clear recent searches"
-                      >
-                        <Trash2 className="w-3 h-3" /> Clear
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8A6510]">Recent</h3>
+                      <button onClick={handleClearRecents} className="min-h-[32px] text-[12px] text-[#2B2112]/55 underline underline-offset-4 cursor-pointer" aria-label="Clear recent searches">
+                        Clear
                       </button>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="mt-2 flex flex-wrap gap-2">
                       {recentSearches.map((q) => (
                         <button
                           key={q}
                           onClick={() => setSearchQuery(q)}
-                          className="min-h-[36px] px-3.5 bg-white border border-[#F8D2D5] hover:bg-[#FDF2F3] text-[#0D153A] font-semibold text-xs rounded-full inline-flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E0B04A]/50 bg-[#FFFDF8] px-4 text-[14px] text-[#2B2112] active:scale-95 cursor-pointer"
                         >
-                          <Clock className="w-3 h-3 text-stone-400" />
+                          <Clock className="h-3.5 w-3.5 text-[#8A6510]" />
                           <span className="max-w-[140px] truncate">{q}</span>
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </section>
                 )}
 
-                <div className="space-y-2.5">
-                  <p className="text-[11px] font-bold text-[#0D153A] uppercase tracking-wider">Popular Searches</p>
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    {['Emerald Green', 'Black Abaya', 'Dusty Rose', 'Kaftan', 'Silk Hijab', 'Party Wear'].map((tag) => (
-                      <button
-                        key={tag}
-                        onClick={() => setSearchQuery(tag)}
-                        className="min-h-[36px] px-3.5 bg-white border border-[#F8D2D5]/60 hover:bg-[#FDF2F3] text-[#0D153A] font-medium rounded-full active:scale-95 transition-all cursor-pointer"
-                      >
-                        {tag}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                {catalogColors.length > 0 && (
+                  <section>
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8A6510]">Shop by colour</h3>
+                    <div className="mt-3 grid grid-cols-4 gap-x-2 gap-y-4">
+                      {catalogColors.map((c) => (
+                        <button
+                          key={c.name}
+                          onClick={() => setSearchQuery(c.name)}
+                          className="flex flex-col items-center gap-1.5 active:scale-95 cursor-pointer"
+                        >
+                          <span className="h-12 w-12 rounded-full border border-black/10 ring-2 ring-[#FBF6E9] ring-offset-1 ring-offset-[#E6D9AE]" style={{ backgroundColor: c.hex }} />
+                          <span className="w-full truncate text-center text-[12px] text-[#2B2112]/80">{c.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                <Link
+                  href="/shop"
+                  onClick={() => { stripSheetHistoryMarker(); setIsSearchOpen(false); }}
+                  className="flex h-12 items-center justify-center rounded-full border border-[#2B2112]/80 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2B2112]"
+                >
+                  Browse all hijabs
+                </Link>
               </div>
             )}
           </div>
 
-          {searchQuery && searchResults.length > 0 && (
-            <button
-              type="button"
-              onClick={handleSearchSubmit}
-              className="w-full min-h-[52px] pb-[env(safe-area-inset-bottom)] bg-[#A80C14] hover:bg-[#8C0A10] text-white font-bold text-xs text-center flex items-center justify-center gap-1.5 shadow-md active:scale-[0.99] transition-all cursor-pointer"
-            >
-              <span>View all results for &quot;{searchQuery.trim()}&quot; ({searchResults.length} shown)</span>
-              <span aria-hidden="true">→</span>
-            </button>
+          {searchQuery.trim() && searchResults.length > 0 && (
+            <div className="border-t border-[#EFE6CC] bg-[#FFFDF8] px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
+              <button
+                type="button"
+                onClick={handleSearchSubmit}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#2B2112] text-[12px] font-semibold uppercase tracking-[0.18em] text-[#F4DE9A] active:scale-[0.99] cursor-pointer"
+              >
+                See all results <span aria-hidden>→</span>
+              </button>
+            </div>
           )}
         </div>
       )}
 
-      {/* Fixed Bottom Nav Bar — safe-area padded so the iOS home indicator
-          never overlaps the tabs. */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 pointer-events-auto select-none">
+      {/* Floating dock: soft ivory glass, the active tab is a brown pill with a gold icon.
+          Safe-area padded so the iOS home indicator never overlaps it. */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-50 pointer-events-none select-none">
         <nav
-          className="bg-white/95 backdrop-blur-2xl border-t border-[#F8D2D5]/80 rounded-t-3xl rounded-b-none shadow-[0_-10px_30px_rgba(168,12,20,0.06)] pt-2 px-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] flex items-center justify-around"
+          className="pointer-events-auto grid grid-cols-5 rounded-t-[28px] rounded-b-none border border-b-0 border-[#EFE6CC] bg-white/95 px-2 pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-10px_30px_-14px_rgba(43,33,18,0.3)] backdrop-blur-xl"
           aria-label="Main navigation"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
-
+            const tab = 'group relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1 outline-none active:scale-95 transition-transform duration-150';
+            
             if (item.isExternal) {
               return (
                 <a
@@ -436,10 +440,12 @@ export function MobileBottomNav() {
                   rel="noopener noreferrer"
                   style={{ WebkitTapHighlightColor: 'transparent' }}
                   aria-label="Contact us on WhatsApp"
-                  className="relative flex flex-col items-center justify-center min-w-[56px] min-h-[48px] px-2 py-1.5 transition-all duration-300 active:scale-90 outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] text-[#25D366] font-medium hover:font-bold cursor-pointer"
+                  className={tab}
                 >
-                  <Icon className="w-[22px] h-[22px] transition-transform duration-300 hover:scale-110" />
-                  <span className="text-[10px] leading-tight mt-1 tracking-tight text-[#25D366] font-bold">WhatsApp</span>
+                  <span className="flex h-9 w-14 items-center justify-center">
+                    <Icon className="h-[22px] w-[22px] text-[#25D366]" />
+                  </span>
+                  <span className="text-[10px] font-medium leading-none tracking-wide text-[#2B2112]/50">WhatsApp</span>
                 </a>
               );
             }
@@ -450,33 +456,28 @@ export function MobileBottomNav() {
                 href={item.href}
                 style={{ WebkitTapHighlightColor: 'transparent' }}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex flex-col items-center justify-center min-w-[56px] min-h-[48px] px-2 py-1.5 transition-all duration-300 active:scale-90 outline-none focus-visible:ring-2 focus-visible:ring-[#A80C14] cursor-pointer ${isActive
-                  ? 'text-[#A80C14] font-sans font-extrabold'
-                  : 'text-[#0D153A]/70 hover:text-[#A80C14] font-medium'
-                  }`}
+                className={tab}
               >
-                {isActive && (
-                  <span className="absolute inset-0 bg-[#FDF2F3] border border-[#F8D2D5]/65 rounded transition-all duration-300 -z-10 shadow-xs" aria-hidden="true" />
-                )}
-
-                <div className="relative">
-                  <Icon
-                    className={`w-[22px] h-[22px] transition-transform duration-300 ${isActive ? 'scale-110' : ''}`}
-                    strokeWidth={isActive ? 2.5 : 1.8}
-                  />
+                <span
+                  className={`relative flex h-9 w-14 items-center justify-center rounded-full transition-all duration-300 ${
+                    isActive ? 'text-[#2B2112] bg-[radial-gradient(closest-side,rgba(224,176,74,0.30),transparent)]' : 'text-[#2B2112]/45'
+                  }`}
+                >
+                  <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 1.9 : 1.5} />
                   {item.id === 'cart' && cartCount > 0 && (
                     <span
                       key={cartCount}
-                      className="absolute -top-2 -right-3 min-w-[18px] h-[18px] px-1 bg-[#A80C14] text-white text-[9px] font-black font-mono rounded-full flex items-center justify-center shadow-md animate-fade-in"
+                      className="absolute -right-0.5 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#2B2112] px-1 text-[9.5px] font-semibold text-[#F4DE9A] ring-2 ring-white animate-fade-in"
                     >
                       {cartCount > 99 ? '99+' : cartCount}
                     </span>
                   )}
-                </div>
-
-                <span className="text-[10px] leading-tight mt-1 tracking-tight">
-                  {item.label}
                 </span>
+                <span className={`text-[10px] leading-none tracking-wide ${isActive ? 'font-semibold text-[#2B2112]' : 'font-medium text-[#2B2112]/50'}`}>{item.label}</span>
+                <span
+                  aria-hidden
+                  className={`absolute top-0 left-1/2 h-[5px] w-[5px] -translate-x-1/2 rotate-45 bg-[#C99A2E] transition-all duration-300 ${isActive ? 'scale-100 opacity-100' : 'scale-0 opacity-0'}`}
+                />
               </Link>
             );
           })}

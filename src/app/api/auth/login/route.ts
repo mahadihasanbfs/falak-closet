@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getClientIp, isIpBlocked } from '@/lib/clientIp';
 import { verifyPassword, hashPassword, needsRehash } from '@/lib/authCrypto';
 import { signUserSessionToken, USER_SESSION_COOKIE, USER_COOKIE_OPTIONS } from '@/lib/session';
 
 export async function POST(req: Request) {
   try {
+    if (await isIpBlocked(getClientIp(req))) {
+      return NextResponse.json({ success: false, error: 'Access from your network has been restricted. Please contact support.' }, { status: 403 });
+    }
     const body = await req.json();
     const loginId = (body.identifier || body.email || body.phone || '').trim();
     const password = typeof body.password === 'string' ? body.password : '';

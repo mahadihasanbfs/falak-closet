@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { SmartImage } from '@/components/ui/SmartImage';
-import { Heart, ShoppingBag, Zap, Star, Truck, Gift } from 'lucide-react';
+import { Heart, ShoppingBag, ArrowRight, Truck, Gift } from 'lucide-react';
 import { Product, type ProductColor } from '@/data/products';
 import { useCart } from '@/context/CartContext';
 import { useAnalytics } from '@/context/AnalyticsContext';
@@ -191,12 +191,12 @@ export function ProductCard({ product, selectedColor }: ProductCardProps) {
 
     showToast({
       type: 'cart',
-      title: 'Added to Cart',
-      subtitle: `${product.name} (${activeColor?.name || 'Standard'})`,
+      title: 'Added to cart',
+      subtitle: `${product.name}${activeColor?.name ? ` · ${activeColor.name}` : ''}`,
       image: currentImage,
       price: currentPrice,
-      actionLink: "/checkout",
-      actionText: "Order Now"
+      actionLink: "/cart",
+      actionText: "View cart"
     });
   };
 
@@ -223,58 +223,58 @@ export function ProductCard({ product, selectedColor }: ProductCardProps) {
 
   return (
     <>
-      <div className="group relative bg-white rounded-3xl border border-stone-200/60 p-2.5 sm:p-3 shadow-xs hover:shadow-md hover:border-[#F8D2D5] transition-all h-full duration-300 flex flex-col overflow-hidden active:scale-[0.98]">
-        {/* Top Image Container */}
-        <div className="relative aspect-[3/4] sm:aspect-[4/5] w-full rounded-2xl overflow-hidden bg-stone-100">
-          <Link href={productUrl} className="block relative w-full h-full" aria-label={product?.name}>
+      <article className="group relative flex h-full w-full min-w-0 flex-col rounded-[4px] border border-[#E6D9AE] bg-white p-1 sm:p-1.5 transition-all duration-300 hover:border-[#C99A2E] hover:shadow-[0_16px_36px_-22px_rgba(43,33,18,0.5)]">
+        {/* Portrait photo, 4:5 — the way luxury fashion houses frame a garment */}
+        <div className="relative aspect-square w-full overflow-hidden border border-[#E6D9AE] bg-[#FBF6E9] p-1.5 sm:p-2">
+          <Link href={productUrl} className="relative block h-full w-full overflow-hidden bg-[#F3ECDA] ring-1 ring-[#E0B04A]/40" aria-label={product?.name}>
             <SmartImage
               src={currentImage}
               alt={product?.name}
               fill
-              sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 20vw"
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
+              sizes="(max-width: 640px) 64vw, (max-width: 1024px) 31vw, 20vw"
+              className={`object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.04] ${isSoldOut ? 'opacity-60 saturate-50' : ''}`}
             />
           </Link>
 
-          {/* Floating Favorite (Wishlist) Icon — Top Left */}
+          {/* Status: tiny tracked caps, no box shouting */}
+          <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 sm:left-3.5 sm:top-3.5 flex flex-col items-start gap-1">
+            {isSoldOut ? (
+              <span className="bg-white/90 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.22em] text-[#2B2112]">Sold out</span>
+            ) : discountPct > 0 ? (
+              <span className="bg-[#2B2112] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#F4DE9A]">-{discountPct}%</span>
+            ) : product?.isBestSeller ? (
+              <span className="bg-white/90 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.22em] text-[#8A6510]">Best seller</span>
+            ) : null}
+          </div>
+
           <button
             type="button"
             onClick={handleWishlistClick}
-            className="absolute top-2.5 left-2.5 z-20 p-2 rounded-full bg-white/80 hover:bg-white text-stone-700 hover:text-[#A80C14] shadow-sm backdrop-blur-xs transition-all duration-300 cursor-pointer active:scale-90"
+            className="absolute right-2 top-2 z-20 sm:right-3 sm:top-3 flex h-10 w-10 cursor-pointer items-center justify-center text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)] transition-transform duration-200 active:scale-90"
             aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
           >
-            <Heart className={`w-4 h-4 transition-transform duration-200 ${isWishlisted ? 'fill-[#A80C14] text-[#A80C14] scale-110' : 'text-stone-600'}`} />
+            <Heart className={`h-5 w-5 transition-transform duration-200 ${isWishlisted ? 'scale-110 fill-[#E0B04A] text-[#E0B04A]' : ''}`} strokeWidth={1.6} />
           </button>
-
-          {/* Status badges — top right */}
-          <div className="absolute top-2 right-2 flex flex-col items-end gap-1 z-10 pointer-events-none">
-            {isSoldOut ? (
-              <span className="px-2 py-0.5 bg-stone-900/85 text-white text-[9px] font-black uppercase tracking-wider rounded-md backdrop-blur-xs">
-                Sold Out
-              </span>
-            ) : discountPct > 0 ? (
-              <span className="px-2 py-0.5 bg-[#A80C14] text-white text-[9px] font-black uppercase tracking-wider rounded-md backdrop-blur-xs shadow-xs">
-                {discountPct}% OFF
-              </span>
-            ) : product?.isBestSeller ? (
-              <span className="px-2 py-0.5 bg-stone-900/85 text-white text-[9px] font-black uppercase tracking-wider rounded-md backdrop-blur-xs shadow-xs">
-                HOT ITEM
-              </span>
-            ) : null}
-          </div>
         </div>
 
-        {/* Product Information Below Image */}
-        <div className="pt-2.5 px-1 pb-0.5 flex flex-col gap-1.5 flex-1">
+        {/* Details sit straight on the page: no box, no border, left-aligned */}
+        <div className="flex flex-1 flex-col px-1 pb-0.5 pt-2 sm:px-1.5 sm:pb-1 sm:pt-3">
           <Link href={productUrl} className="block">
-            <h3 className="font-bold text-stone-900 text-xs sm:text-sm line-clamp-1 group-hover:text-[#A80C14] transition-colors leading-snug">
+            <h3 className="line-clamp-1 font-serif text-[13px] leading-snug text-[#2B2112] transition-colors group-hover:text-[#8A6510] sm:text-base">
               {product?.name}
             </h3>
           </Link>
 
-          {/* Interactive Color Swatches Row (fixed height keeps grids aligned) */}
-          {product?.colors && product.colors.length > 1 ? (
-            <div className="px-2 flex items-center flex-nowrap gap-2.5 h-7 py-1 overflow-x-auto no-scrollbar w-full px-0.5" role="group" aria-label="Available colors">
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 sm:mt-1">
+            <span className="text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#2B2112]">৳{currentPrice}</span>
+            {currentOriginalPrice > currentPrice && (
+              <span className="text-xs text-[#2B2112]/40 line-through">৳{currentOriginalPrice}</span>
+            )}
+          </div>
+
+          {/* One line of every colour: swipe sideways when there are more than fit */}
+          {product?.colors && product.colors.length > 1 && (
+            <div className="no-scrollbar -mx-1 mt-1.5 flex h-5 sm:mt-2.5 sm:h-6 flex-nowrap items-center gap-2 overflow-x-auto px-1.5 sm:gap-2.5 [mask-image:linear-gradient(to_right,#000_calc(100%-14px),transparent)]" role="group" aria-label="Available colors">
               {product.colors.map((color) => {
                 const isSelected = activeColor?.name === color.name;
                 return (
@@ -292,114 +292,76 @@ export function ProductCard({ product, selectedColor }: ProductCardProps) {
                     }}
                     aria-label={`Color: ${color.name}`}
                     aria-pressed={isSelected}
-                    className={`relative w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full transition-all duration-200 cursor-pointer flex-shrink-0 after:content-[''] after:absolute after:-inset-1.5 after:rounded-full border border-stone-200/50 hover:scale-110 active:scale-95
-                      ${isSelected
-                        ? 'ring-2 ring-[#0D153A] ring-offset-2 scale-110 shadow-xs z-10 bg-white'
-                        : 'hover:border-stone-400'
-                      }`}
+                    className={`relative h-3 w-3 shrink-0 cursor-pointer rounded-full sm:h-3.5 sm:w-3.5 transition-all duration-200 after:absolute after:-inset-1.5 after:rounded-full after:content-[''] active:scale-95 ${
+                      isSelected ? 'ring-1 ring-[#2B2112] ring-offset-2' : 'ring-1 ring-black/15 hover:scale-110'
+                    }`}
                     style={{ backgroundColor: color.hex }}
                     title={color.name}
                   />
                 );
               })}
             </div>
-          ) : (
-            /* Placeholder spacer to align card heights perfectly when there are no swatches */
-            <div className="h-7" aria-hidden="true" />
           )}
 
-          {/* Price Row */}
-          <div className="flex items-center gap-2 mt-auto pt-0.5 flex-wrap">
-            <span className="font-extrabold text-stone-900 text-sm sm:text-base font-mono">
-              ৳ {currentPrice}
-            </span>
-            {currentOriginalPrice > currentPrice && (
-              <span className="px-2 py-0.5 bg-[#FDF2F3] text-[#A80C14] text-[10px] font-bold rounded-full line-through font-mono">
-                ৳ {currentOriginalPrice}
-              </span>
-            )}
-          </div>
-
-          {/* Free Delivery Offer Pill (Buy X -> Free Delivery) */}
+          {/* Offers: one quiet gold line each */}
           {freeDeliveryQty > 0 && (
-            <div className="mt-1 flex items-center justify-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[10px] sm:text-[11px] font-bold tracking-tight shadow-2xs">
-              <Truck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span className="truncate">
+            <p className="mt-1.5 flex items-start gap-1.5 text-[10px] sm:mt-2 sm:text-[11px] font-medium leading-snug text-emerald-800">
+              <Truck className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-600" strokeWidth={1.8} />
+              <span className="line-clamp-2">
                 {freeDeliveryQty === 1
                   ? '১টি কিনলেই ডেলিভারি ফ্রি!'
                   : `${toBengaliNumber(freeDeliveryQty)}টি কিনলে ফ্রি ডেলিভারি`}
               </span>
-            </div>
+            </p>
           )}
 
-          {/* Combo Pack / Tier Discount Pill (Buy X -> Save Y) */}
           {sortedTierDiscounts.length > 0 && (
-            <div className="mt-1 flex items-center justify-center gap-1.5 px-2 py-1 rounded-lg bg-[#FDF2F3] border border-[#F8D2D5] text-[#A80C14] text-[10px] sm:text-[11px] font-bold tracking-tight shadow-2xs animate-in fade-in duration-200">
-              <Gift className="w-3.5 h-3.5 text-[#A80C14] shrink-0" />
-              <span className="truncate">
+            <p className="mt-1.5 flex items-start gap-1.5 text-[10px] sm:mt-2 sm:text-[11px] font-medium leading-snug text-[#7A5A10] animate-in fade-in duration-200">
+              <Gift className="mt-px h-3.5 w-3.5 shrink-0 text-[#C99A2E]" strokeWidth={1.8} />
+              <span className="line-clamp-2">
                 {sortedTierDiscounts.length === 1
-                  ? `${toBengaliNumber(sortedTierDiscounts[0].minQuantity)}টি কিনলে ${toBengaliNumber(sortedTierDiscounts[0].discountAmount)}৳ ছাড়!`
+                  ? `${toBengaliNumber(sortedTierDiscounts[0].minQuantity)}টি কিনলে ${toBengaliNumber(sortedTierDiscounts[0].discountAmount)}৳ ছাড়!`
                   : sortedTierDiscounts.length === 2
-                  ? `${toBengaliNumber(sortedTierDiscounts[0].minQuantity)}টিতে ${toBengaliNumber(sortedTierDiscounts[0].discountAmount)}৳ | ${toBengaliNumber(sortedTierDiscounts[1].minQuantity)}টিতে ${toBengaliNumber(sortedTierDiscounts[1].discountAmount)}৳ ছাড়`
+                  ? `${toBengaliNumber(sortedTierDiscounts[0].minQuantity)}টিতে ${toBengaliNumber(sortedTierDiscounts[0].discountAmount)}৳ | ${toBengaliNumber(sortedTierDiscounts[1].minQuantity)}টিতে ${toBengaliNumber(sortedTierDiscounts[1].discountAmount)}৳ ছাড়`
                   : `${toBengaliNumber(sortedTierDiscounts[0].minQuantity)}টিতে ${toBengaliNumber(sortedTierDiscounts[0].discountAmount)}৳ | ${toBengaliNumber(sortedTierDiscounts[1].minQuantity)}টিতে ${toBengaliNumber(sortedTierDiscounts[1].discountAmount)}৳ (+কম্বো)`}
               </span>
-            </div>
+            </p>
           )}
 
-          {/* Bottom: Bag + Buy Now (inline sm+) + Color dot | Buy Now full-width on mobile */}
-          <div className="flex  flex-col pt-2 mt-1.5 border-t border-stone-100 gap-2">
-            {/* Row 1: Bag icon — Buy Now pill (sm+ only) — color dot */}
-            <div className="flex justify-around items-center gap-[1.2px]">
-              {/* Add to Cart bag */}
-              <button
-                type="button"
-                onClick={handleAddToCartClick}
-                disabled={isSoldOut}
-                className={`p-2 rounded-full transition-all duration-300 shadow-xs cursor-pointer active:scale-95 flex-shrink-0
-                  ${isSoldOut
-                    ? 'bg-stone-100 text-stone-400 border border-stone-200 cursor-not-allowed'
-                    : 'bg-[#FDF2F3] border border-[#F8D2D5] hover:bg-[#A80C14] text-[#A80C14] hover:text-white'
-                  }`}
-                aria-label="Add to cart"
-              >
-                <ShoppingBag className="w-4 h-4" />
-              </button>
-
-              {/* Buy Now — inline pill, visible on sm+ only */}
-              {!isSoldOut && (
+          {/* Purchase row: Buy now is the main action, the bag is the quiet second */}
+          <div className="mt-auto pt-2.5 sm:pt-3.5">
+            {isSoldOut ? (
+              <div className="flex h-9 items-center justify-center border sm:h-11 border-[#EFE6CC] text-[11px] font-medium uppercase tracking-[0.2em] text-stone-400">Out of stock</div>
+            ) : (
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="flex justify-center w-[70%] sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#A80C14] hover:bg-[#8C0A10] text-white text-[10px] font-bold shadow-xs transition-all duration-200 active:scale-95 cursor-pointer flex-shrink-0"
+                  className="group/buy flex h-9 min-w-0 flex-1 sm:h-11 cursor-pointer items-center justify-center gap-2 bg-[#2B2112] px-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#F4DE9A] sm:text-[11px] sm:tracking-[0.2em] transition-colors hover:bg-[#3F3016] active:scale-[0.98]"
                   aria-label="Buy Now"
                 >
-                  <Zap className="w-3.5 h-3.5 fill-white" />
-                  Buy Now
+                  Buy now
+                  <ArrowRight className="hidden h-4 w-4 transition-transform duration-300 group-hover/buy:translate-x-1 min-[400px]:block" strokeWidth={1.8} />
                 </button>
-              )}
-            </div>
-
-            {/* Row 2: Buy Now full-width — mobile only */}
-            {/* {!isSoldOut && (
-              <button
-                type="button"
-                onClick={handleBuyNow}
-                className="sm:hidden w-full flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#A80C14] hover:bg-[#8C0A10] text-white text-[11px] font-bold shadow-xs transition-all duration-200 active:scale-95 cursor-pointer"
-                aria-label="Buy Now"
-              >
-                <Zap className="w-3.5 h-3.5 fill-white" />
-                Buy Now
-              </button>
-            )} */}
+                <button
+                  type="button"
+                  onClick={handleAddToCartClick}
+                  className="flex h-9 w-9 shrink-0 sm:h-11 sm:w-11 cursor-pointer items-center justify-center border border-[#2B2112]/25 text-[#2B2112] transition-colors hover:border-[#2B2112] hover:bg-[#FBF3DF] active:scale-95"
+                  aria-label="Add to cart"
+                >
+                  <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.6} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      </article>
 
       {/* Glass Apple Toast Feedback */}
       {showWishlistToast && (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[9999] w-[90%] max-w-xs bg-white/70 backdrop-blur-xl border border-white/20 rounded-2xl px-4 py-3 shadow-[0_10px_35px_rgba(168,12,20,0.15)] flex items-center gap-3.5 animate-in slide-in-from-top-10 fade-in duration-300">
-          <div className="w-9 h-9 rounded-full bg-white/90 flex items-center justify-center text-[#A80C14] shrink-0 border border-[#F8D2D5]/60 shadow-xs">
-            <Heart className={`w-4 h-4 ${wishlistToastText.includes('Added') ? 'fill-[#A80C14]' : ''}`} />
+          <div className="w-9 h-9 rounded-full bg-white/90 flex items-center justify-center text-[#2B2112] shrink-0 border border-[#E0B04A]/40 shadow-xs">
+            <Heart className={`w-4 h-4 ${wishlistToastText.includes('Added') ? 'fill-[#E0B04A]' : ''}`} />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-stone-800 font-extrabold text-xs">{wishlistToastText}</p>

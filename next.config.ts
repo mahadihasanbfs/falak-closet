@@ -14,6 +14,10 @@ const ownImagePatterns = [...siteHosts]
   .map((hostname) => ({ protocol: 'https' as const, hostname, port: '', pathname: '/api/images/**' }));
 
 const nextConfig: NextConfig = {
+  // Admin screens must never appear in search results, even if linked from elsewhere.
+  async headers() {
+    return [{ source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }] }];
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     qualities: [60, 75, 85],

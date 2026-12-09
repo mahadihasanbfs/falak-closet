@@ -2,25 +2,27 @@
 
 @layer base {
   :root {
-    --brand-gold: #F5C77E;
-    --brand-gold-hover: #E4B566;
-    --brand-gold-light: #FDF7EB;
-    
-    --brand-crimson: #A80C14;
-    --brand-crimson-hover: #8C0A10;
-    --brand-crimson-light: #FDF2F3;
-    --brand-crimson-border: #F8D2D5;
+    /* Falak Closet brand: metallic gold on cream, deep warm brown for text */
+    --brand-gold: #E0B04A;
+    --brand-gold-hover: #CF9F36;
+    --brand-gold-light: #FBF3DF;
+    --brand-gold-deep: #C99A2E;
 
-    --brand-navy: #0D153A;
-    --brand-navy-hover: #1A2552;
-    --brand-cream: #FFFBF2;
-    --brand-sand-light: #FAF6EC;
-    
-    --brand-pink: #A80C14;
-    --brand-pink-hover: #8C0A10;
+    --brand-crimson: #8A6510;
+    --brand-crimson-hover: #3F3016;
+    --brand-crimson-light: #FFF9EA;
+    --brand-crimson-border: #EBD9A0;
 
-    --background: #FFFFFF;
-    --foreground: #0D153A;
+    --brand-navy: #2B2112;
+    --brand-navy-hover: #3F3016;
+    --brand-cream: #FFF9EA;
+    --brand-sand-light: #F8F0DA;
+
+    --brand-pink: #8A6510;
+    --brand-pink-hover: #3F3016;
+
+    --background: #FFFDF8;
+    --foreground: #2B2112;
   }
 
   body {
@@ -28,6 +30,16 @@
     color: var(--foreground);
     font-family: var(--font-sans), system-ui, sans-serif;
     overflow-x: hidden;
+  }
+
+  ::selection {
+    background: #E0B04A;
+    color: #2B2112;
+  }
+
+  :focus-visible {
+    outline: 2px solid #C99A2E;
+    outline-offset: 2px;
   }
 }
 
@@ -38,16 +50,16 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #FFFFFF;
+  background: #FFFDF7;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #F8D2D5;
+  background: #EBD9A0;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #A80C14;
+  background: #C99A2E;
 }
 
 /* Hide scrollbar utility */
@@ -186,4 +198,40 @@
 }
 .pf-scope label {
   color: #44403c;
+}
+
+/* Home category tiles: column count follows the number of categories (set via --cols). */
+@media (min-width: 1024px) {
+  .cat-grid { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
+}
+
+
+/* ── Islamic geometric motifs ─────────────────────────────────────────── */
+/* Eight-pointed star lattice (khatam) as a soft gold backdrop. */
+.islamic-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='none' stroke='%23C99A2E' stroke-opacity='0.12'%3E%3Cpath d='M32 6 58 32 32 58 6 32Z'/%3E%3Cpath d='M14 14H50V50H14Z'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23C99A2E' fill-opacity='0.18' stroke='none'/%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+/* Gold rule with a centred eight-pointed star. */
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #C99A2E;
+}
+.ornament::before,
+.ornament::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(to right, transparent, #C99A2E);
+}
+.ornament::after {
+  background: linear-gradient(to left, transparent, #C99A2E);
+}
+
+@keyframes toast-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }

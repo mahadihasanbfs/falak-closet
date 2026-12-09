@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Heart, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Star8 } from '@/components/ui/Ornament';
 import { INITIAL_CATEGORIES } from '@/data/categories';
 import { useCategories } from '@/lib/useCategories';
 import { useCart } from '@/context/CartContext';
@@ -13,356 +14,175 @@ interface CategoryFilterSliderProps {
   activeFilter?: { type: string; val: string } | null;
 }
 
-/** Max tag pills per card — beyond this the card gets a "+N more" pill. */
-const MAX_TAGS_PER_CARD = 4;
+const MAX_CATEGORY_TILES = 8;
+const MAX_OCCASIONS = 10;
 
-interface FilterTag {
-  label: string;
-  filterType: string;
-  filterVal: string;
+const norm = (v: string) => v.trim().toLowerCase();
+
+interface CategoryTile {
+  name: string;
+  /** Candidate photos in priority order; the next one is used if one fails to load. */
+  images: string[];
+  count: number;
+}
+
+/** Distinct occasion values from the catalog, most common first. */
+function occasionsOf(products: Product[]): string[] {
+  const counts = new Map<string, { value: string; count: number }>();
+  products.forEach((p) => {
+    (p.occasion || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .forEach((item) => {
+        const id = norm(item);
+        const existing = counts.get(id);
+        if (existing) existing.count += 1;
+        else counts.set(id, { value: item, count: 1 });
+      });
+  });
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)).map((c) => c.value);
 }
 
 /**
- * Distinct values of one product field, most common first.
- *
- * These pills used to be a hardcoded list ("CEY", "Ac Cotton", "+7 more"), so
- * they advertised materials and seasons no product in the store carried — every
- * one of those clicks filtered the home page down to nothing.
+ * Home "Shop by category / occasion". Everything here is real: categories come from
+ * the live catalog (with the admin category image when set, else a product photo),
+ * occasions from product data. Nothing is shown for a category with no products.
  */
-function valuesOf(products: Product[], key: 'occasion' | 'weather' | 'material' | 'workType'): FilterTag[] {
-  const counts = new Map<string, { value: string; count: number }>();
-
-  products.forEach((p) => {
-    const raw = (p[key] || '').trim();
-    if (!raw) return;
-    const items = Array.from(new Set(raw.split(',').map((s) => s.trim()).filter(Boolean)));
-    items.forEach((item) => {
-      const id = item.toLowerCase();
-      const existing = counts.get(id);
-      if (existing) existing.count += 1;
-      else counts.set(id, { value: item, count: 1 });
-    });
-  });
-
-  return Array.from(counts.values())
-    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
-    .map(({ value }) => ({ label: value, filterType: key, filterVal: value }));
-}
-
 export function CategoryFilterSlider({ onSelectFilter, activeFilter }: CategoryFilterSliderProps) {
   const router = useRouter();
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [activeCardIndex, setActiveCardIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-
-  // Live taxonomy from MongoDB; seed data stands in while loading or if the API is down.
   const { categories } = useCategories({ fallback: INITIAL_CATEGORIES });
   const { products } = useCart();
 
-  const filterCards = useMemo(() => {
-    /** Cap the pill list, folding the overflow into a "+N more" that opens the first hidden value. */
-    const capTags = (tags: FilterTag[]): FilterTag[] => {
-      if (tags.length <= MAX_TAGS_PER_CARD) return tags;
-      const shown = tags.slice(0, MAX_TAGS_PER_CARD - 1);
-      const firstHidden = tags[MAX_TAGS_PER_CARD - 1];
-      return [
-        ...shown,
-        { ...firstHidden, label: `+${tags.length - shown.length} more` },
-      ];
-    };
-
-    // Featured categories lead, then the rest
-    const sortedCategories = [...categories].sort(
-      (a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured))
-    );
-
-    const categoryItems = sortedCategories.filter((cat) => !cat.type || cat.type === 'category');
-    const occasionCategories = sortedCategories.filter((cat) => cat.type === 'occasion');
-
-    const dynamicCategoryTags: FilterTag[] = categoryItems.map((cat) => ({
-      label: cat.name,
-      filterType: 'category',
-      filterVal: cat.name,
-    }));
-
-    const dynamicOccasionTags: FilterTag[] = occasionCategories.map((cat) => ({
-      label: cat.name,
-      filterType: 'occasion',
-      filterVal: cat.name,
-    }));
-
-    const productOccasionTags = valuesOf(products, 'occasion');
-    const productCategoryTags = valuesOf(products, 'category' as any);
-
-    // Merge dynamic & product occasion tags (deduplicated)
-    const seenOccasions = new Set<string>();
-    const occasionTags: FilterTag[] = [];
-    [...dynamicOccasionTags, ...productOccasionTags].forEach((tag) => {
-      const normKey = tag.filterVal.trim().toLowerCase();
-      if (!normKey || seenOccasions.has(normKey)) return;
-      seenOccasions.add(normKey);
-      occasionTags.push(tag);
+  const tiles = useMemo<CategoryTile[]>(() => {
+    const groups = new Map<string, { name: string; items: Product[] }>();
+    products.forEach((p) => {
+      const name = (p.category || '').trim();
+      if (!name) return;
+      const key = norm(name);
+      const g = groups.get(key);
+      if (g) g.items.push(p);
+      else groups.set(key, { name, items: [p] });
     });
 
-    // Merge dynamic & product category tags (deduplicated)
-    const seenCategories = new Set<string>();
-    const categoryTags: FilterTag[] = [];
-    [...dynamicCategoryTags, ...productCategoryTags].forEach((tag) => {
-      const normKey = tag.filterVal.trim().toLowerCase();
-      if (!normKey || seenCategories.has(normKey)) return;
-      seenCategories.add(normKey);
-      categoryTags.push(tag);
-    });
+    const managed = new Map(categories.filter((c) => !c.type || c.type === 'category').map((c) => [norm(c.name), c]));
 
-    const cards = [];
-
-    // 1. Shop by category
-    cards.push({
-      id: 'category',
-      icon: Sparkles,
-      title: 'Shop by category',
-      subtitle: 'What kind of products are you looking for?',
-      tags: capTags(categoryTags.length > 0 ? categoryTags : [
-        { label: 'Dress', filterType: 'category', filterVal: 'Dress' },
-        { label: 'HIJAS', filterType: 'category', filterVal: 'HIJAS' },
-        { label: 'Accessories', filterType: 'category', filterVal: 'Accessories' }
-      ])
-    });
-
-    // 2. Shop by occasion
-    cards.push({
-      id: 'occasion',
-      icon: Heart,
-      title: 'Shop by occasion',
-      subtitle: 'Find the right fits for the moment',
-      tags: capTags(occasionTags.length > 0 ? occasionTags : [
-        { label: 'Party Wear', filterType: 'occasion', filterVal: 'Party Wear' },
-        { label: 'Casual Wear', filterType: 'occasion', filterVal: 'Casual Wear' }
-      ])
-    });
-
-    return cards;
+    return [...groups.entries()]
+      .map(([key, g]) => {
+        const meta = managed.get(key);
+        const productImages = g.items.map((p) => p.images?.[0]).filter((u): u is string => Boolean(u));
+        const images = [meta?.image, ...productImages].filter((u): u is string => Boolean(u));
+        return { name: meta?.name || g.name, images, count: g.items.length, featured: Boolean(meta?.isFeatured) };
+      })
+      .sort((a, b) => Number(b.featured) - Number(a.featured) || b.count - a.count)
+      .slice(0, MAX_CATEGORY_TILES);
   }, [categories, products]);
 
-  const handleScrollTo = useCallback((index: number) => {
-    if (scrollRef.current) {
-      const children = Array.from(scrollRef.current.children) as HTMLElement[];
-      if (children[index]) {
-        scrollRef.current.scrollTo({
-          left: children[index].offsetLeft - scrollRef.current.offsetLeft,
-          behavior: 'smooth'
-        });
-        setActiveCardIndex(index);
-      }
-    }
-  }, []);
-
-  const handleScrollLeft = () => {
-    const nextIdx = (activeCardIndex - 1 + filterCards.length) % filterCards.length;
-    handleScrollTo(nextIdx);
-  };
-
-  const handleScrollRight = () => {
-    const nextIdx = (activeCardIndex + 1) % filterCards.length;
-    handleScrollTo(nextIdx);
-  };
-
-  // Continuous Auto-rotate timer (5s per card — unhurried on small screens)
-  useEffect(() => {
-    // `% 0` is NaN, and one card has nowhere to rotate to.
-    if (isPaused || filterCards.length <= 1) return;
-
-    const timer = setInterval(() => {
-      setActiveCardIndex((prevIndex) => {
-        const nextIdx = (prevIndex + 1) % filterCards.length;
-        handleScrollTo(nextIdx);
-        return nextIdx;
+  const occasions = useMemo<CategoryTile[]>(() => {
+    const fromAdmin = categories.filter((c) => c.type === 'occasion');
+    const adminImage = new Map(fromAdmin.map((c) => [norm(c.name), c.image]));
+    const seen = new Set<string>();
+    return [...fromAdmin.map((c) => c.name), ...occasionsOf(products)]
+      .filter((o) => {
+        const k = norm(o);
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, MAX_OCCASIONS)
+      .map((name) => {
+        const k = norm(name);
+        const matching = products.filter((p) => (p.occasion || '').split(',').some((o) => norm(o) === k));
+        const images = [adminImage.get(k), ...matching.map((p) => p.images?.[0])].filter((u): u is string => Boolean(u));
+        return { name, images, count: matching.length };
       });
-    }, 5000);
+  }, [categories, products]);
 
-    return () => clearInterval(timer);
-  }, [isPaused, filterCards.length, handleScrollTo]);
-
-  // Sync activeCardIndex on manual user scrolling/swiping
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-
-    const handleScroll = () => {
-      const children = Array.from(el.children) as HTMLElement[];
-      if (children.length === 0) return;
-      const containerLeft = el.scrollLeft;
-      let closestIndex = 0;
-      let minDistance = Infinity;
-
-      children.forEach((child, idx) => {
-        const dist = Math.abs(child.offsetLeft - el.offsetLeft - containerLeft);
-        if (dist < minDistance) {
-          minDistance = dist;
-          closestIndex = idx;
-        }
-      });
-
-      setActiveCardIndex(closestIndex);
+  // Give every card its own photo where the catalog allows it, so the row never repeats one picture.
+  const cards = useMemo(() => {
+    const used = new Set<string>();
+    // The admin image (first) may fail to load (e.g. a disabled CDN), so the next candidate
+    // is a product photo no other card has claimed.
+    const assign = (t: CategoryTile): CategoryTile => {
+      const [lead, ...rest] = t.images;
+      const isAdmin = Boolean(lead) && /^https?:\/\/res\.cloudinary\.com/.test(lead);
+      const cdn = (u: string) => /^https?:\/\/res\.cloudinary\.com/.test(u);
+      // Photos served by this site load reliably, so they go first.
+      const pool = [...(isAdmin ? rest : t.images)].sort((x, y) => Number(cdn(x)) - Number(cdn(y)));
+      const fresh = pool.find((u) => !used.has(u)) ?? pool[0];
+      if (fresh) used.add(fresh);
+      const ordered = [...(isAdmin ? [lead] : []), ...(fresh ? [fresh] : []), ...pool.filter((u) => u !== fresh)];
+      return { ...t, images: ordered };
     };
+    return {
+      categories: tiles.map(assign),
+      occasions: occasions.map(assign)
+    };
+  }, [tiles, occasions]);
 
-    el.addEventListener('scroll', handleScroll, { passive: true });
-    return () => el.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const handleTagClick = (filterType: string, filterVal: string) => {
-    if (onSelectFilter) {
-      onSelectFilter(filterType, filterVal);
-    } else {
-      router.push(`/shop?${filterType}=${encodeURIComponent(filterVal)}`);
-    }
+  const pick = (type: string, value: string) => {
+    if (onSelectFilter) onSelectFilter(type, value);
+    else router.push(`/shop?${type}=${encodeURIComponent(value)}`);
   };
-  if (filterCards.length === 0) return null;
+
+  const isActive = (type: string, value: string) => activeFilter?.type === type && norm(activeFilter.val) === norm(value);
+
+  if (tiles.length === 0 && occasions.length === 0) return null;
 
   return (
-    <section
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      onTouchStart={() => setIsPaused(true)}
-      onTouchEnd={() => setIsPaused(false)}
-      aria-label="Shop by category and occasion"
-    >
-      {/* 1. Desktop View: Side-by-Side 2 Column Grid */}
-      <div className="hidden lg:grid grid-cols-2 gap-6">
-        {filterCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <article
-              key={card.id}
-              className="bg-white border border-[#F8D2D5] rounded-3xl p-5 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 rounded-full bg-[#A80C14] text-white flex items-center justify-center shadow-xs flex-shrink-0">
-                    <Icon className="w-[18px] h-[18px]" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-sans font-bold text-[#0D153A] text-sm sm:text-base truncate">{card.title}</h3>
-                    <p className="text-[11px] sm:text-xs text-stone-500 truncate">{card.subtitle}</p>
-                  </div>
-                </div>
-
-                {/* Tags Pill List: Scrollable for Desktop */}
-                <div
-                  className="flex gap-2 pt-3 overflow-x-auto no-scrollbar -mx-1 px-1"
-                  style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-                >
-                  {card.tags.map((tag) => {
-                    const isTagActive =
-                      activeFilter?.type === tag.filterType && activeFilter?.val === tag.filterVal;
-                    return (
-                      <button
-                        key={`${tag.filterType}-${tag.filterVal}-${tag.label}`}
-                        onClick={() => handleTagClick(tag.filterType, tag.filterVal)}
-                        aria-pressed={isTagActive}
-                        className={`flex-shrink-0 min-h-[36px] inline-flex items-center px-4 rounded-full text-xs font-semibold transition-all cursor-pointer active:scale-95 border ${isTagActive
-                          ? 'bg-[#A80C14] border-[#A80C14] text-white shadow-xs'
-                          : 'bg-white hover:bg-[#FDF2F3]/60 border-stone-200 text-[#0D153A] hover:text-[#A80C14] hover:border-[#F8D2D5]'
-                          }`}
-                      >
-                        {tag.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </article>
-          );
-        })}
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Shop by category and occasion">
+      <div className="mb-4 flex items-center gap-3 sm:mb-6 sm:justify-center">
+        <span aria-hidden className="hidden h-px w-12 bg-gradient-to-r from-transparent to-[#C99A2E]/60 sm:block" />
+        <h2 className="flex items-center gap-2 font-serif text-xl text-[#2B2112] sm:text-3xl">
+          <Star8 className="h-3.5 w-3.5 text-[#C99A2E]" />
+          Shop by style
+        </h2>
+        <span aria-hidden className="hidden h-px w-12 bg-gradient-to-l from-transparent to-[#C99A2E]/60 sm:block" />
       </div>
 
-      {/* 2. Mobile/Tablet View: Carousel Slider */}
-      <div className="lg:hidden relative">
-        {/* Single Line Scrollable Container */}
-        <div
-          ref={scrollRef}
-          className="flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory no-scrollbar py-2 px-1 -mx-1"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {filterCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <article
-                key={card.id}
-                className="w-[280px] sm:w-[360px] flex-shrink-0 snap-start bg-white border border-[#F8D2D5]/90 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-xs flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-10 h-10 rounded-full bg-[#A80C14] text-white flex items-center justify-center shadow-xs flex-shrink-0">
-                      <Icon className="w-[18px] h-[18px]" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="font-sans font-bold text-[#0D153A] text-sm sm:text-base truncate">{card.title}</h3>
-                      <p className="text-[11px] sm:text-xs text-stone-500 truncate">{card.subtitle}</p>
-                    </div>
-                  </div>
-
-                  {/* Tags Pill List: Scrollable for Mobile */}
-                  <div
-                    className="flex gap-2 pt-3 overflow-x-auto no-scrollbar -mx-1 px-1"
-                    style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-                  >
-                    {card.tags.map((tag) => {
-                      const isTagActive =
-                        activeFilter?.type === tag.filterType && activeFilter?.val === tag.filterVal;
-                      return (
-                        <button
-                          key={`${tag.filterType}-${tag.filterVal}-${tag.label}`}
-                          onClick={() => handleTagClick(tag.filterType, tag.filterVal)}
-                          aria-pressed={isTagActive}
-                          className={`flex-shrink-0 min-h-[36px] inline-flex items-center px-3.5 rounded-full text-xs font-semibold transition-all cursor-pointer active:scale-95 border ${isTagActive
-                            ? 'bg-[#A80C14] border-[#A80C14] text-white shadow-xs'
-                            : 'bg-white hover:bg-[#FDF2F3]/60 border-stone-200 text-[#0D153A] hover:text-[#A80C14] hover:border-[#F8D2D5]'
-                            }`}
-                        >
-                          {tag.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        {/* Carousel indicator controls with chevrons and dots */}
-        <div className="flex items-center justify-center gap-4 mt-3">
-          <button
-            onClick={handleScrollLeft}
-            className="w-8 h-8 rounded-full border border-[#F8D2D5] flex items-center justify-center text-[#A80C14] bg-white active:scale-90 transition-transform shadow-xs cursor-pointer"
-            aria-label="Previous category"
-          >
-            <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
-          </button>
-
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {filterCards.map((_, idx) => (
-              <button
-                key={idx}
-                onClick={() => handleScrollTo(idx)}
-                className={`h-1.5 rounded-full transition-all duration-300 ${activeCardIndex === idx ? 'w-5 bg-[#A80C14]' : 'w-1.5 bg-[#FDF2F3]'
-                  }`}
-                aria-label={`Go to slide ${idx + 1}`}
-              />
-            ))}
-          </div>
-
-          <button
-            onClick={handleScrollRight}
-            className="w-8 h-8 rounded-full border border-[#F8D2D5] flex items-center justify-center text-[#A80C14] bg-white active:scale-90 transition-transform shadow-xs cursor-pointer"
-            aria-label="Next category"
-          >
-            <ChevronRight className="w-4 h-4 stroke-[2.5]" />
-          </button>
-        </div>
+      <div className="no-scrollbar -mx-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-5 sm:px-0 sm:[&>*:first-child]:ml-auto sm:[&>*:last-child]:mr-auto">
+        {cards.categories.map((t) => (
+          <StyleCard key={`c-${t.name}`} tile={t} kind="category" active={isActive('category', t.name)} onPick={() => pick('category', t.name)} />
+        ))}
+        {cards.occasions.map((t) => (
+          <StyleCard key={`o-${t.name}`} tile={t} kind="occasion" active={isActive('occasion', t.name)} onPick={() => pick('occasion', t.name)} />
+        ))}
       </div>
     </section>
+  );
+}
+
+/** Arched (mihrab) photo card: real product photo, name over a dark fade, gold ring when selected. */
+function StyleCard({ tile, kind, active, onPick }: { tile: CategoryTile; kind: 'category' | 'occasion'; active: boolean; onPick: () => void }) {
+  const [failed, setFailed] = useState(0);
+  const src = tile.images[failed];
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={active}
+      className={`group relative aspect-[3/4] w-[38vw] max-w-[200px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-t-[999px] rounded-b-2xl bg-[#2B2112] text-left outline-none transition-all duration-300 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#C99A2E] focus-visible:ring-offset-2 sm:w-[170px] lg:w-[200px] ${
+        active ? 'ring-2 ring-[#C99A2E] ring-offset-2' : 'ring-1 ring-[#E0B04A]/40 hover:ring-[#C99A2E]'
+      }`}
+    >
+      {src ? (
+        <Image
+          src={src}
+          alt=""
+          fill
+          sizes="200px"
+          onError={() => setFailed((n) => n + 1)}
+          className="object-cover transition-transform duration-700 group-hover:scale-105"
+        />
+      ) : (
+        <Star8 className="absolute left-1/2 top-[38%] h-14 w-14 -translate-x-1/2 -translate-y-1/2 text-[#C99A2E]/40" />
+      )}
+      <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#2B2112]/90 via-[#2B2112]/25 to-transparent" />
+      <span className="absolute inset-x-0 bottom-0 flex flex-col items-center px-2 pb-3.5 text-center">
+        <span className="text-[9px] font-semibold uppercase tracking-[0.24em] text-[#E0B04A]">{kind === 'category' ? 'Collection' : 'Occasion'}</span>
+        <span className="mt-1 font-serif text-[15px] leading-tight text-[#FFF9EA] sm:text-[17px]">{tile.name}</span>
+        {tile.count > 0 && <span className="mt-1 text-[11px] text-[#F4DE9A]/80">{tile.count} designs</span>}
+      </span>
+    </button>
   );
 }

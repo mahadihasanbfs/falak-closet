@@ -1,4 +1,5 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '@/lib/seo';
 import { Playfair_Display, Inter, Hind_Siliguri } from 'next/font/google';
 import { Suspense } from 'react';
 import TopProgressBar from '@/components/ui/TopProgressBar';
@@ -6,6 +7,7 @@ import './globals.css';
 import { CartProvider } from '@/context/CartContext';
 import { AnalyticsProvider } from '@/context/AnalyticsContext';
 import { ToastProvider } from '@/components/ui/Toast';
+import { ScrollToTop } from '@/components/ScrollToTop';
 import { Header } from '@/components/header/Header';
 import { Footer } from '@/components/footer/Footer';
 import { MobileBottomNav } from '@/components/header/MobileBottomNav';
@@ -38,28 +40,33 @@ const hindSiliguri = Hind_Siliguri({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://falakcloset.com'),
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   verification: {
     google: 'dXJF0r19c0PtwgQp2EPUUFT4J8aDa7JpFCO2RQDKedk',
   },
   title: {
-    default: 'Falak Closet | Premium Modest Fashion, Abayas & Hijabs (৳ BDT)',
+    default: 'Falak Closet | Premium Hijabs for Muslim Women in Bangladesh (৳ BDT)',
     template: '%s | Falak Closet'
   },
-  description: 'Discover handcrafted abayas, luxury hijabs, designer kaftans, borkha, and haute couture modest fashion in Bangladesh. Fast nationwide delivery.',
+  description: 'Shop premium hijabs in silk, chiffon and jersey, in every colour, for everyday wear and special occasions. Made for Muslim women in Bangladesh. Cash on delivery and fast nationwide delivery.',
   keywords: [
     'Falak Closet',
-    'Modest Fashion Bangladesh',
-    'Abayas BD',
-    'Luxury Hijabs',
-    'Designer Kaftans',
-    'Borkha Shop Dhaka',
-    'Islamic Wear Bangladesh',
-    'Modest Clothing Dhaka'
+    'Hijab Bangladesh',
+    'Hijab price in Bangladesh',
+    'Silk Hijab',
+    'Chiffon Hijab',
+    'Jersey Hijab',
+    'Party Wear Hijab',
+    'Hijab Shop Dhaka',
+    'Modest Fashion Bangladesh'
   ],
-  authors: [{ name: 'Falak Closet' }],
-  creator: 'Falak Closet',
+  category: 'fashion',
+  authors: [{ name: SITE_NAME }],
+  creator: SITE_NAME,
   publisher: 'Falak Closet Modest Fashion',
+  formatDetection: { telephone: true, email: false, address: false },
+  manifest: '/site.webmanifest',
   robots: {
     index: true,
     follow: true,
@@ -71,30 +78,22 @@ export const metadata: Metadata = {
       'max-snippet': -1
     }
   },
-  alternates: {
-    canonical: 'https://falakcloset.com'
-  },
+  // No site-wide canonical here: a child page that forgot its own would
+  // announce itself as a duplicate of the home page. Each page sets its own.
   openGraph: {
-    title: 'Falak Closet | Premium Modest Fashion, Abayas & Hijabs',
-    description: 'Explore handcrafted abayas, luxury hijabs, kaftans, and modest fashion creations. Fast delivery across Bangladesh.',
-    url: 'https://falakcloset.com',
-    siteName: 'Falak Closet',
-    images: [
-      {
-        url: '/Logo.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'Falak Closet Haute Couture Collection'
-      }
-    ],
+    title: 'Falak Closet | Premium Hijabs for Muslim Women',
+    description: 'Premium silk, chiffon and jersey hijabs in every colour. Cash on delivery across Bangladesh.',
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    images: [{ ...DEFAULT_OG_IMAGE, alt: 'Falak Closet – Premium Hijabs' }],
     locale: 'en_US',
     type: 'website'
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Falak Closet | Premium Modest Fashion',
-    description: 'Handcrafted abayas, luxury hijabs, and modest fashion creations in Bangladesh.',
-    images: ['/Logo.jpg']
+    title: 'Falak Closet | Premium Hijabs',
+    description: 'Premium hijabs for Muslim women in Bangladesh.',
+    images: [DEFAULT_OG_IMAGE.url]
   },
   icons: {
     icon: [
@@ -104,6 +103,12 @@ export const metadata: Metadata = {
     shortcut: '/favicon.ico',
     apple: '/apple-touch-icon.png'
   }
+};
+
+export const viewport: Viewport = {
+  themeColor: '#2B2112',
+  width: 'device-width',
+  initialScale: 1
 };
 
 export default async function RootLayout({
@@ -140,10 +145,11 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
         />
       </head>
-      <body className="bg-[#FAFAFA] text-stone-900 antialiased selection:bg-[#A80C14] selection:text-white" suppressHydrationWarning>
+      <body className="bg-[#FAFAFA] text-stone-900 antialiased selection:bg-[#2B2112] selection:text-white" suppressHydrationWarning>
         <Suspense fallback={null}>
           <TopProgressBar />
         </Suspense>
+        <ScrollToTop />
         <FacebookPixel />
         <GoogleTagManager />
         <AnalyticsProvider>

@@ -2,7 +2,7 @@ import React, { Suspense } from 'react';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getProductBySlugOrId } from '@/lib/products';
-import { formatCurrency } from '@/lib/utils';
+import { SITE_URL, SITE_NAME, buildProductSeo, productOgImage, productPath } from '@/lib/seo';
 import ProductDetailClient from './ProductDetailClient';
 import ProductSkeleton from '@/components/product/ProductSkeleton';
 
@@ -47,80 +47,61 @@ export async function generateMetadata({
     };
   }
 
-  let selectedColorName = colorQuery;
-  let previewImage = product.images?.[0] || 'https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=800&q=80';
+  // A shared "?color=Black" link should show that colour's photo and price.
+  let selectedColorName: string | undefined;
   let matchedPrice = product.price || 0;
 
   if (colorQuery) {
-    // 1. Check colors array
-    const matchedColorObj = product.colors?.find(
-      (c) => c.name.toLowerCase() === colorQuery.toLowerCase()
-    );
-    if (matchedColorObj) {
-      selectedColorName = matchedColorObj.name;
-      if (matchedColorObj.images && matchedColorObj.images.length > 0) {
-        previewImage = matchedColorObj.images[0];
-      } else if (typeof matchedColorObj.imageIndex === 'number' && product.images?.[matchedColorObj.imageIndex]) {
-        previewImage = product.images[matchedColorObj.imageIndex];
-      }
-    }
+    const matchedColorObj = product.colors?.find((c) => c.name.toLowerCase() === colorQuery.toLowerCase());
+    if (matchedColorObj) selectedColorName = matchedColorObj.name;
 
-    // 2. Check variations matrix array
-    const matchedVar = product.variations?.find(
-      (v) => v.colorName.toLowerCase() === colorQuery.toLowerCase()
-    );
+    const matchedVar = product.variations?.find((v) => !v.isHidden && v.colorName.toLowerCase() === colorQuery.toLowerCase());
     if (matchedVar) {
       if (!selectedColorName) selectedColorName = matchedVar.colorName;
-      if (matchedVar.imageUrl) previewImage = matchedVar.imageUrl;
-      if (matchedVar.priceOverride || matchedVar.price) {
-        matchedPrice = matchedVar.priceOverride || matchedVar.price || product.price;
-      }
+      const vp = matchedVar.priceOverride || matchedVar.price;
+      if (vp) matchedPrice = vp;
     }
   }
 
-  const title = selectedColorName
-    ? `${product.name} - ${selectedColorName} | Falak Closet`
-    : `${product.name} | Falak Closet Modest Fashion`;
-
-  const description = `${product.name}${selectedColorName ? ` in ${selectedColorName}` : ''}. Premium ${product.category || 'Modest Fashion'} from Falak Closet. Price: ${formatCurrency(matchedPrice)}. Code: ${product.code || 'FLK'}. ${product.description || ''}`.trim();
-
-  const canonicalUrl = `https://falakcloset.com/product/${product.slug}${selectedColorName ? `?color=${encodeURIComponent(selectedColorName)}` : ''}`;
+  const seo = buildProductSeo(product, selectedColorName, matchedPrice);
+  const share = productOgImage(product, selectedColorName);
+  const title = seo.title;
+  // The colour variants are the same page to a search engine: one canonical.
+  const canonicalUrl = `${SITE_URL}${productPath(product.slug)}`;
+  const shareUrl = selectedColorName ? `${canonicalUrl}?color=${encodeURIComponent(selectedColorName)}` : canonicalUrl;
+  const imageAlt = `${product.name}${selectedColorName ? ` – ${selectedColorName}` : ''}`;
 
   return {
     title,
-    description,
-    alternates: {
-      canonical: canonicalUrl,
-    },
+    description: seo.description,
+    keywords: [product.name, selectedColorName ? `${selectedColorName} ${product.category || ''}`.trim() : '', String(product.category || ''), product.material, product.occasion, 'Falak Closet', 'Bangladesh']
+      .filter((k): k is string => Boolean(k) && k !== 'N/A'),
+    alternates: { canonical: canonicalUrl },
     openGraph: {
-      title,
-      description,
-      url: canonicalUrl,
-      siteName: 'Falak Closet Modest Fashion',
-      images: [
-        {
-          url: previewImage,
-          width: 1200,
-          height: 630,
-          alt: `${product.name}${selectedColorName ? ` - ${selectedColorName}` : ''}`,
-        },
-      ],
+      title: `${title} – ৳${matchedPrice}${seo.inStock ? '' : ' (sold out)'}`,
+      description: seo.description,
+      url: shareUrl,
+      siteName: SITE_NAME,
+      images: [{ ...share, alt: imageAlt }],
       type: 'website',
-      locale: 'en_US',
+      locale: 'en_US'
     },
     twitter: {
       card: 'summary_large_image',
-      title,
-      description,
-      images: [previewImage],
+      title: `${title} – ৳${matchedPrice}`,
+      description: seo.description,
+      images: [{ url: share.url, alt: imageAlt }]
     },
+    // Product Open Graph tags: price and stock show up in link previews and catalog feeds.
     other: {
       'product:price:amount': String(matchedPrice),
       'product:price:currency': 'BDT',
-      'product:availability': product.stock > 0 ? 'in stock' : 'out of stock',
+      'product:availability': seo.inStock ? 'in stock' : 'out of stock',
       'product:condition': 'new',
-      'product:brand': 'Falak Closet',
-    },
+      'product:brand': SITE_NAME,
+      ...(product.category ? { 'product:category': String(product.category) } : {}),
+      ...(selectedColorName ? { 'product:color': selectedColorName } : {})
+    }
   };
 }
 

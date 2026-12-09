@@ -72,7 +72,7 @@ export function ProductGallery({
                 aria-label={`View image ${idx + 1} of ${imagesList.length}`}
                 aria-current={isSelected}
                 className={`relative w-[68px] h-[84px] sm:w-20 sm:h-24 rounded-2xl overflow-hidden flex-shrink-0 snap-start border-2 transition-all cursor-pointer group/thumb ${isSelected
-                  ? 'border-pink-500 ring-2 ring-pink-200 scale-[1.02] shadow-sm'
+                  ? 'border-[#C99A2E] ring-2 ring-[#EBD9A0] scale-[1.02] shadow-sm'
                   : 'border-stone-200/80 opacity-70 hover:opacity-100 active:scale-95'
                   }`}
               >

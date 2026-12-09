@@ -209,6 +209,8 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
   }, [product.colors, product.variations, product.images, presetColors]);
 
   const [selectedColor, setSelectedColor] = useState<string>(colorsList[0]?.name || 'Standard');
+  // Colors in the order (name → pieces). selectedColor is only the one being previewed.
+  const [picks, setPicks] = useState<Record<string, number>>(() => ({ [colorsList[0]?.name || 'Standard']: 1 }));
   const [activeImage, setActiveImage] = useState<string>(
     colorsList[0]?.image ||
     product.images?.[0] ||
@@ -228,19 +230,9 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
   }, [product.id, colorsList]);
 
   // 6 colors per slide page
-  const [colorPage, setColorPage] = useState<number>(0);
   const thumbnailScrollRef = useRef<HTMLDivElement>(null);
   const thumbnailItemRefs = useRef<{ [key: number]: HTMLButtonElement | null }>({});
 
-  const colorPages = useMemo(() => {
-    const pages: (typeof colorsList)[] = [];
-    for (let i = 0; i < colorsList.length; i += 6) {
-      pages.push(colorsList.slice(i, i + 6));
-    }
-    return pages;
-  }, [colorsList]);
-
-  const totalColorPages = colorPages.length;
 
   const handleColorSelect = (colorName: string, explicitIndex?: number) => {
     const targetIndex =
@@ -254,9 +246,6 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
       if (col.image) {
         setActiveImage(col.image);
       }
-      // Auto-slide color selection carousel to the page containing this variant
-      const newPage = Math.floor(targetIndex / 6);
-      setColorPage(newPage);
 
       // Smoothly center the active thumbnail in the variants scroll track
       if (thumbnailItemRefs.current[targetIndex]) {
@@ -269,12 +258,33 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
     }
   };
 
-  const handleNextColorPage = () => {
-    setColorPage((prev) => Math.min(totalColorPages - 1, prev + 1));
+  /** Grid tap: preview the color and add/remove it from the order. */
+  const handleColorToggle = (colorName: string, index: number) => {
+    const isPicked = (picks[colorName] ?? 0) > 0;
+    const isViewing = selectedColor.toLowerCase() === colorName.toLowerCase();
+    const pickedCount = Object.values(picks).filter((q) => q > 0).length;
+    handleColorSelect(colorName, index);
+    if (!isPicked) {
+      setPicks((p) => ({ ...p, [colorName]: 1 }));
+    } else if (isViewing && pickedCount > 1) {
+      setPicks((p) => {
+        const rest = { ...p };
+        delete rest[colorName];
+        return rest;
+      });
+    }
   };
 
-  const handlePrevColorPage = () => {
-    setColorPage((prev) => Math.max(0, prev - 1));
+  const setPickQty = (colorName: string, qty: number) => {
+    setPicks((p) => {
+      const next = Math.max(0, Math.min(99, qty));
+      if (next === 0) {
+        const rest = { ...p };
+        delete rest[colorName];
+        return Object.keys(rest).length === 0 ? p : rest; // keep at least one color
+      }
+      return { ...p, [colorName]: next };
+    });
   };
 
   const scrollThumbnails = (direction: 'left' | 'right') => {
@@ -359,8 +369,29 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
     return avgRatingNum > 0 ? avgRatingNum.toFixed(1) : '0.0';
   }, [avgRatingNum]);
 
-  const [quantity, setQuantity] = useState<number>(1);
-  const subtotal = offerPrice * quantity;
+  const unitPriceOf = (colorName: string) => {
+    const v = product.variations?.find((x) => x.colorName && x.colorName.toLowerCase() === colorName.toLowerCase());
+    const vp = v ? (v.price ?? v.priceOverride) : undefined;
+    if (typeof vp === 'number' && vp > 0) return vp;
+    return basePrice > 0 ? basePrice : baseOriginalPrice > 0 ? baseOriginalPrice : 0;
+  };
+  const regularPriceOf = (colorName: string) => {
+    const v = product.variations?.find((x) => x.colorName && x.colorName.toLowerCase() === colorName.toLowerCase());
+    if (v && typeof v.originalPrice === 'number' && v.originalPrice > 0) return v.originalPrice;
+    return baseOriginalPrice > 0 ? baseOriginalPrice : unitPriceOf(colorName);
+  };
+  const pickLines = Object.entries(picks)
+    .filter(([, q]) => q > 0)
+    .map(([name, qty]) => ({
+      name,
+      qty,
+      unit: unitPriceOf(name),
+      regular: regularPriceOf(name),
+      hex: colorsList.find((c) => c.name.toLowerCase() === name.toLowerCase())?.hex,
+    }));
+  const quantity = pickLines.reduce((s, l) => s + l.qty, 0);
+  const subtotal = pickLines.reduce((s, l) => s + l.unit * l.qty, 0);
+  const listSavings = pickLines.reduce((s, l) => s + Math.max(0, l.regular - l.unit) * l.qty, 0);
 
   // ─── Video Control State & YouTube Detection ──────────────────────────────
   const isYouTube = useMemo(() => isYouTubeUrl(product.videoUrl), [product.videoUrl]);
@@ -568,16 +599,14 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
       const effectiveEmail = activeUser?.email || `${digitsOnly}@falakcloset.com`;
 
       const orderPayload = {
-        items: [
-          {
-            product,
-            selectedColor,
-            selectedSize: 'Free Size',
-            quantity,
-          },
-        ],
+        items: pickLines.map((l) => ({
+          product,
+          selectedColor: l.name,
+          selectedSize: 'Free Size',
+          quantity: l.qty,
+        })),
         subtotal,
-        discount: (regularPrice - offerPrice) * quantity + comboDiscount,
+        discount: listSavings + comboDiscount,
         shippingFee: deliveryFee,
         total: totalPayable,
         shippingAddress: {
@@ -797,7 +826,7 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
             </div>
             <div className="flex justify-between items-center">
               <span className="text-stone-500 font-medium">Item & Color:</span>
-              <span className="font-bold text-stone-900">{selectedColor} (Qty: {quantity})</span>
+              <span className="font-bold text-stone-900">{pickLines.map((l) => `${l.name} ×${l.qty}`).join(', ')}</span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-stone-500 font-medium">Delivery Zone:</span>
@@ -1289,125 +1318,63 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
                     {product.name}
                   </h3>
                   <p className="text-xs text-stone-500 mt-1">
-                    Selected Shade: <strong className="text-[#8A6410]">{selectedColor}</strong>
+                    Tap colors to add or remove — mix as many as you like. Previewing: <strong className="text-[#8A6410]">{selectedColor}</strong>
                   </p>
                 </div>
 
-                {/* Page Controls for 6-color view */}
-                {totalColorPages > 1 && (
-                  <div className="flex flex-col items-end gap-1.5 shrink-0 pt-1">
-                    <div className="flex items-center gap-1.5 bg-stone-100/90 px-2 py-1 rounded-xl border border-stone-200 shadow-xs">
-                      <button
-                        type="button"
-                        disabled={colorPage === 0}
-                        onClick={handlePrevColorPage}
-                        className="p-1 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-white disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer transition-colors"
-                        title="Previous 6 colors"
-                        aria-label="Previous 6 colors"
-                      >
-                        <ChevronLeft className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-[11px] font-bold text-stone-700 lp-display tabular-nums px-1">
-                        {colorPage + 1}/{totalColorPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={colorPage === totalColorPages - 1}
-                        onClick={handleNextColorPage}
-                        className="p-1 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-white disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer transition-colors"
-                        title="Next 6 colors"
-                        aria-label="Next 6 colors"
-                      >
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <span className="text-[10px] font-semibold text-stone-400">
-                      Showing {colorPage * 6 + 1}–{Math.min((colorPage + 1) * 6, colorsList.length)} of {colorsList.length}
-                    </span>
-                  </div>
-                )}
               </div>
 
-              {/* Sliding Carousel of 6-Color Pages */}
-              <div className="relative overflow-hidden rounded-2xl p-1 -m-1">
+              {/* Scrollable color list (about 3 rows visible, scroll for the rest) */}
+              <div className="relative">
                 <div
-                  className="flex transition-transform duration-500 ease-in-out"
-                  style={{ transform: `translateX(-${colorPage * 100}%)` }}
+                  className="grid grid-cols-2 gap-2 content-start max-h-[172px] overflow-y-auto overscroll-contain pr-1 -mr-1 scrollbar-thin scrollbar-thumb-stone-300"
+                  role="group"
+                  aria-label="Colors"
                 >
-                  {colorPages.map((pageItems, pageIdx) => {
-                    const emptySlotsCount = Math.max(0, 6 - pageItems.length);
+                  {colorsList.map((col, globalIndex) => {
+                    const isViewing = selectedColor.toLowerCase() === col.name.toLowerCase();
+                    const pickedQty = picks[col.name] ?? 0;
+                    const isSelected = pickedQty > 0;
 
                     return (
-                      <div
-                        key={pageIdx}
-                        className="w-full shrink-0 grid grid-cols-2 gap-2 content-start min-h-[152px]"
+                      <button
+                        key={col.name}
+                        type="button"
+                        onClick={() => handleColorToggle(col.name, globalIndex)}
+                        aria-pressed={isSelected}
+                        className={`p-2.5 min-w-0 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 group ${isViewing ? 'ring-2 ring-[#8A6410]/50 ' : ''}${isSelected
+                          ? 'border-[#8A6410] bg-[#FBF3E1] shadow-xs'
+                          : 'border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300'
+                          }`}
                       >
-                        {pageItems.map((col, itemIdx) => {
-                          const globalIndex = pageIdx * 6 + itemIdx;
-                          const isSelected = selectedColor.toLowerCase() === col.name.toLowerCase();
-
-                          return (
-                            <button
-                              key={col.name}
-                              type="button"
-                              onClick={() => handleColorSelect(col.name, globalIndex)}
-                              className={`p-2.5 min-w-0 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 group ${isSelected
-                                ? 'border-[#8A6410] bg-[#FBF3E1] shadow-xs'
-                                : 'border-stone-200 bg-white hover:bg-stone-50 hover:border-stone-300'
-                                }`}
-                            >
-                              <span
-                                className={`w-4 h-4 rounded-md shrink-0 border border-black/20 shadow-inner transition-transform ${isSelected ? 'ring-1 ring-[#8A6410]/40 scale-105' : 'group-hover:scale-105'
-                                  }`}
-                                style={{ backgroundColor: col.hex }}
-                              />
-                              <span
-                                className={`text-xs truncate transition-colors ${isSelected ? 'font-black text-[#8A6410]' : 'font-semibold text-stone-700'
-                                  }`}
-                              >
-                                {col.name}
-                              </span>
-                              {isSelected && (
-                                <Check className="w-3.5 h-3.5 text-[#8A6410] ml-auto shrink-0 stroke-[2.5]" />
-                              )}
-                            </button>
-                          );
-                        })}
-
-                        {/* Maintain exact 6-slot geometric pattern on pages with fewer items */}
-                        {emptySlotsCount > 0 &&
-                          Array.from({ length: emptySlotsCount }).map((_, emptyIdx) => (
-                            <div
-                              key={`empty-${emptyIdx}`}
-                              aria-hidden="true"
-                              className="p-2.5 rounded-xl border border-transparent opacity-0 pointer-events-none select-none invisible"
-                            >
-                              <span className="w-4 h-4" />
-                            </div>
-                          ))}
-                      </div>
+                        <span
+                          className={`w-4 h-4 rounded-md shrink-0 border border-black/20 shadow-inner transition-transform ${isSelected ? 'ring-1 ring-[#8A6410]/40 scale-105' : 'group-hover:scale-105'
+                            }`}
+                          style={{ backgroundColor: col.hex }}
+                        />
+                        <span
+                          className={`text-xs truncate transition-colors ${isSelected ? 'font-black text-[#8A6410]' : 'font-semibold text-stone-700'
+                            }`}
+                        >
+                          {col.name}
+                        </span>
+                        {isSelected && (
+                          <span className="ml-auto shrink-0 flex items-center gap-1 text-[10px] font-black text-[#8A6410]">
+                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                            {pickedQty > 1 ? `×${pickedQty}` : ''}
+                          </span>
+                        )}
+                      </button>
                     );
                   })}
                 </div>
+                {colorsList.length > 6 && (
+                  <>
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-6 rounded-b-xl bg-gradient-to-t from-white to-transparent" />
+                    <p className="mt-1.5 text-center text-[10px] font-semibold text-stone-400">{colorsList.length} colors — scroll to see all</p>
+                  </>
+                )}
               </div>
-
-              {/* Page Dots Indicator */}
-              {totalColorPages > 1 && (
-                <div className="flex items-center justify-center gap-1.5 pt-1.5">
-                  {colorPages.map((_, dotIdx) => (
-                    <button
-                      key={dotIdx}
-                      type="button"
-                      onClick={() => setColorPage(dotIdx)}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer ${colorPage === dotIdx
-                        ? 'w-6 bg-[#8A6410]'
-                        : 'w-2 bg-stone-300 hover:bg-stone-400'
-                        }`}
-                      title={`Go to page ${dotIdx + 1}`}
-                    />
-                  ))}
-                </div>
-              )}
 
               {/* Bottom Thumbnail Gallery (VARIANTS) */}
               <div className="space-y-2 pt-2 border-t border-stone-100">
@@ -1483,7 +1450,7 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
                 onClick={scrollToCheckout}
                 className="w-full py-3.5 lp-cta font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
               >
-                <span>Order This Color ({selectedColor})</span>
+                <span>Order {quantity} {quantity === 1 ? 'piece' : 'pieces'} · {pickLines.length} {pickLines.length === 1 ? 'color' : 'colors'} — ৳{subtotal}</span>
                 <ChevronDown className="w-4 h-4" />
               </button>
             </div>
@@ -1626,32 +1593,44 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
                     {product.name}
                   </h3>
                   <p className="text-xs text-stone-500">
-                    Color: <strong className="text-[#8A6410]">{selectedColor}</strong>
+                    <strong className="text-[#8A6410]">{pickLines.length}</strong> {pickLines.length === 1 ? 'color' : 'colors'} · <strong className="text-[#8A6410]">{quantity}</strong> {quantity === 1 ? 'piece' : 'pieces'}
                   </p>
-                  <p className="lp-display tabular-nums text-sm font-black text-[#8A6410]">৳{offerPrice}</p>
                 </div>
               </div>
 
-              {/* Quantity Counter */}
-              <div className="flex items-center justify-between p-3 bg-[#FBF5E6] rounded-2xl border border-stone-200">
-                <span className="text-xs font-bold text-stone-700">Quantity:</span>
-                <div className="flex items-center gap-2 bg-white rounded-xl border border-stone-200 p-1">
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="w-7 h-7 flex items-center justify-center font-bold text-stone-700 hover:bg-stone-100 rounded-lg cursor-pointer text-sm"
-                  >
-                    -
-                  </button>
-                  <span className="lp-display tabular-nums font-bold text-xs px-2 text-stone-900">{quantity}</span>
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => q + 1)}
-                    className="w-7 h-7 flex items-center justify-center font-bold text-stone-700 hover:bg-stone-100 rounded-lg cursor-pointer text-sm"
-                  >
-                    +
-                  </button>
-                </div>
+              {/* One row per chosen color */}
+              <div className="space-y-2 p-3 bg-[#FBF5E6] rounded-2xl border border-stone-200">
+                {pickLines.map((l) => (
+                  <div key={l.name} className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-4 h-4 rounded-md border border-black/20 shrink-0" style={{ backgroundColor: l.hex || '#E5E7EB' }} />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-stone-800 truncate">{l.name}</p>
+                        <p className="lp-display tabular-nums text-[11px] text-stone-500">৳{l.unit} each</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 bg-white rounded-xl border border-stone-200 p-1 shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`One less ${l.name}`}
+                        onClick={() => setPickQty(l.name, l.qty - 1)}
+                        className="w-7 h-7 flex items-center justify-center font-bold text-stone-700 hover:bg-stone-100 rounded-lg cursor-pointer text-sm"
+                      >
+                        -
+                      </button>
+                      <span className="lp-display tabular-nums font-bold text-xs px-1 text-stone-900">{l.qty}</span>
+                      <button
+                        type="button"
+                        aria-label={`One more ${l.name}`}
+                        onClick={() => setPickQty(l.name, l.qty + 1)}
+                        className="w-7 h-7 flex items-center justify-center font-bold text-stone-700 hover:bg-stone-100 rounded-lg cursor-pointer text-sm"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <p className="text-[11px] text-stone-500 pt-1">Want another color? Tap it in the color section above — it joins this same order.</p>
               </div>
 
               {/* Price Calculation Box */}

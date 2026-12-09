@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { SectionHeader } from './SectionHeader';
 import { Flame, ArrowRight, ChevronLeft, ChevronRight, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { Product } from '@/data/products';
 import { ProductCard } from '@/components/product/ProductCard';
@@ -104,33 +105,20 @@ export function BestSellersSection({ products }: BestSellersSectionProps) {
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-      <div className="bg-transparent sm:bg-white border-none sm:border sm:border-[#F8D2D5]/90 rounded-none sm:rounded-3xl p-0 sm:p-6 lg:p-7 space-y-3.5 sm:space-y-6 shadow-none sm:shadow-xs relative overflow-hidden">
-        {/* Header Row */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#F8D2D5]/60 pb-2.5 sm:pb-4 relative z-10">
-          <div className="space-y-0.5 flex-1 min-w-0 pr-2">
-            <h2 className="font-sans font-black text-[#0D153A] text-sm sm:text-base md:text-lg tracking-wider uppercase leading-tight truncate sm:whitespace-normal">
-              BEST SELLING
-            </h2>
-            <p className="text-[11px] sm:text-xs text-stone-500 font-sans line-clamp-1 sm:line-clamp-none">
-              Our most beloved luxury abayas and hijabs loved by thousands of modest fashion enthusiasts.
-            </p>
-          </div>
-
-          <Link
-            href="/shop?sort=popular"
-            className="inline-flex min-h-[34px] sm:min-h-[40px] items-center justify-center px-3.5 sm:px-4 bg-[#0D153A] hover:bg-black text-white rounded-full text-[11px] sm:text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer shrink-0"
-          >
-            Shop All
-          </Link>
-        </div>
+      <div className="space-y-5 sm:space-y-8">
+        <SectionHeader eyebrow="Most loved" title="Best selling" subtitle="Our most beloved luxury abayas and hijabs." href="/shop?sort=popular" linkLabel="Shop all" />
 
         {/* Product Cards Grid */}
         <div className="relative z-10">
           {displayProducts.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4">
+            <div className="flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 pb-2 sm:mx-0 sm:px-0 sm:pb-0 sm:scroll-pl-0 sm:grid sm:snap-none sm:overflow-visible sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 sm:gap-4">
               {displayProducts.map((product) => (
-                <ProductCard key={product?.id} product={product} />
+                <div key={product?.id} className="flex w-[52%] min-w-0 shrink-0 snap-start sm:w-auto"><ProductCard product={product} /></div>
               ))}
+                <Link href="/shop?sort=popular" className="flex w-[34%] shrink-0 snap-start flex-col items-center justify-center gap-3 self-stretch rounded-sm bg-[#FBF6E9] text-center text-[#2B2112] sm:hidden">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#2B2112] text-[#F4DE9A]"><ArrowRight className="h-5 w-5" /></span>
+                  <span className="font-serif text-[15px]">View all</span>
+                </Link>
             </div>
           ) : (
             <div className="w-full py-12 text-center text-stone-400 font-mono text-xs">

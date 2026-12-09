@@ -1,7 +1,12 @@
+import type { Metadata } from 'next';
 import HomeClient from './HomeClient';
 import { getActiveSlidesSafe } from '@/lib/heroSlides';
 import { getActiveBannersSafe } from '@/lib/promotionBanners';
 import { getValuePropsSafe } from '@/lib/siteSettings';
+
+export const metadata: Metadata = {
+  alternates: { canonical: '/' }
+};
 
 /**
  * Thin server shell for the home page. It fetches the hero slides and the top

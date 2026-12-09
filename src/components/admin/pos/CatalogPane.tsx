@@ -1,11 +1,44 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { memo, useDeferredValue, useMemo, useState } from 'react';
 import { Package, ScanLine, Search, X } from 'lucide-react';
 import type { Product } from '@/data/products';
 import { SmartImage } from '@/components/ui/SmartImage';
 import { formatCurrency } from '@/lib/utils';
 import { priceRange, totalStock } from './posModel';
+
+
+const ProductCard = memo(function ProductCard({ p, qty, onPick }: { p: Product; qty: number; onPick: (p: Product) => void }) {
+  const stock = totalStock(p);
+  const out = stock !== undefined && stock <= 0;
+  const low = stock !== undefined && stock > 0 && stock <= 5;
+  const range = priceRange(p);
+  return (
+    <li className="[content-visibility:auto] [contain-intrinsic-size:auto_300px]">
+      <button
+        type="button"
+        onClick={() => !out && onPick(p)}
+        disabled={out}
+        className={`group relative block w-full text-left transition-transform duration-150 active:scale-[0.97] ${out ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'}`}
+      >
+        <span className={`relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-stone-200 shadow-[0_6px_18px_-12px_rgba(0,0,0,0.4)] transition-shadow duration-150 group-hover:shadow-[0_12px_26px_-14px_rgba(0,0,0,0.5)] ${qty > 0 ? 'ring-[3px] ring-[#9B050B] ring-offset-2 ring-offset-[#F6F3EE]' : ''}`}>
+          {p.images?.[0] ? <SmartImage src={p.images[0]} alt={p.name} fill sizes="(max-width: 640px) 45vw, 200px" className="object-cover transition-transform duration-300 group-hover:scale-[1.04]" /> : <Package className="absolute inset-0 m-auto h-8 w-8 text-stone-400" />}
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/60 to-transparent" />
+          {(out || low) && <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold shadow ${out ? 'bg-stone-900 text-white' : 'bg-amber-400 text-stone-900'}`}>{out ? 'Sold out' : `${stock} left`}</span>}
+          {qty > 0 && <span className="absolute right-2 top-2 flex h-7 min-w-7 items-center justify-center rounded-full bg-[#9B050B] px-1.5 text-xs font-bold text-white shadow-lg ring-2 ring-white">{qty}</span>}
+          <span className="absolute inset-x-2 bottom-2 flex items-end justify-between gap-2">
+            <span className="rounded-full bg-white/95 px-2.5 py-0.5 font-mono text-xs font-black text-stone-900 shadow">{range.min === range.max ? formatCurrency(range.min) : `${formatCurrency(range.min)}+`}</span>
+            {!out && <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-base font-bold leading-none text-[#9B050B] shadow">+</span>}
+          </span>
+        </span>
+        <span className="mt-2 block px-0.5">
+          <span className="line-clamp-2 block text-xs font-semibold leading-snug text-stone-900">{p.name}</span>
+          {p.code && <span className="mt-0.5 block font-mono text-[10px] text-stone-400">{p.code}</span>}
+        </span>
+      </button>
+    </li>
+  );
+});
 
 export function CatalogPane({
   products,
@@ -22,16 +55,22 @@ export function CatalogPane({
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
 
-  const categories = useMemo(() => ['All', ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))], [products]);
+  const deferredQuery = useDeferredValue(query);
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of products) if (p.category) m.set(p.category, (m.get(p.category) ?? 0) + 1);
+    return m;
+  }, [products]);
+  const categories = useMemo(() => ['All', ...counts.keys()], [counts]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return products.filter((p) => {
       if (category !== 'All' && p.category !== category) return false;
       if (!q) return true;
       return p.name.toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q) || (p.material || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q);
     });
-  }, [products, query, category]);
+  }, [products, deferredQuery, category]);
 
   /** Enter in the search box = scan: exact SKU match, or the only remaining result. */
   const submit = (e: React.FormEvent) => {
@@ -76,7 +115,7 @@ export function CatalogPane({
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Categories">
           {categories.map((c) => {
             const on = category === c;
-            const n = c === 'All' ? products.length : products.filter((p) => p.category === c).length;
+            const n = c === 'All' ? products.length : counts.get(c) ?? 0;
             return (
               <button
                 key={c}
@@ -101,41 +140,10 @@ export function CatalogPane({
             {query && <p className="text-sm">Try the SKU code or a shorter name.</p>}
           </div>
         ) : (
-          <ul className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
-            {filtered.map((p) => {
-              const stock = totalStock(p);
-              const out = stock !== undefined && stock <= 0;
-              const low = stock !== undefined && stock > 0 && stock <= 5;
-              const range = priceRange(p);
-              const qty = inTicket[p.id] ?? 0;
-              return (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => !out && onPick(p)}
-                    disabled={out}
-                    className={`group relative block w-full text-left transition-transform duration-200 active:scale-[0.97] ${out ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:-translate-y-1'}`}
-                  >
-                    <span className={`relative block aspect-[3/4] w-full overflow-hidden rounded-[22px] bg-stone-200 shadow-[0_10px_28px_-16px_rgba(0,0,0,0.45)] transition-shadow duration-200 group-hover:shadow-[0_18px_36px_-16px_rgba(0,0,0,0.5)] ${qty > 0 ? 'ring-[3px] ring-[#9B050B] ring-offset-2 ring-offset-[#F6F3EE]' : ''}`}>
-                      {p.images?.[0] ? <SmartImage src={p.images[0]} alt={p.name} fill sizes="(max-width: 640px) 45vw, 220px" className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" /> : <Package className="absolute inset-0 m-auto h-9 w-9 text-stone-400" />}
-                      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
-
-                      {(out || low) && <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold shadow ${out ? 'bg-stone-900 text-white' : 'bg-amber-400 text-stone-900'}`}>{out ? 'Sold out' : `${stock} left`}</span>}
-                      {qty > 0 && <span className="absolute right-3 top-3 flex h-8 min-w-8 items-center justify-center rounded-full bg-[#9B050B] px-2 text-sm font-bold text-white shadow-lg ring-2 ring-white">{qty}</span>}
-
-                      <span className="absolute inset-x-3 bottom-3 flex items-end justify-between gap-2">
-                        <span className="rounded-full bg-white/95 px-3 py-1 font-mono text-sm font-black text-stone-900 shadow">{range.min === range.max ? formatCurrency(range.min) : `${formatCurrency(range.min)}+`}</span>
-                        {!out && <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-lg font-bold leading-none text-[#9B050B] opacity-0 shadow transition-all duration-200 group-hover:opacity-100 max-lg:opacity-100">+</span>}
-                      </span>
-                    </span>
-                    <span className="mt-2.5 block px-1">
-                      <span className="line-clamp-2 block text-[13px] font-semibold leading-snug text-stone-900">{p.name}</span>
-                      {p.code && <span className="mt-0.5 block font-mono text-[11px] text-stone-400">{p.code}</span>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+            {filtered.map((p) => (
+              <ProductCard key={p.id} p={p} qty={inTicket[p.id] ?? 0} onPick={onPick} />
+            ))}
           </ul>
         )}
       </div>

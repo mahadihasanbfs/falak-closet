@@ -216,7 +216,7 @@ export function ProductZoomModal({ isOpen, onClose, imageUrl, title }: ProductZo
           step="10"
           value={zoomLevel}
           onChange={handleSliderChange}
-          className="w-20 sm:w-32 accent-[#A80C14] cursor-pointer"
+          className="w-20 sm:w-32 accent-[#8A6510] cursor-pointer"
           aria-label="Zoom Percentage Slider"
         />
 
@@ -235,7 +235,7 @@ export function ProductZoomModal({ isOpen, onClose, imageUrl, title }: ProductZo
           className="px-2 py-1 bg-stone-800 hover:bg-stone-700 border border-white/10 rounded-full text-white font-mono text-[11px] font-bold transition-all cursor-pointer shrink-0 active:scale-90 flex items-center gap-1"
         >
           <span>{zoomLevel}%</span>
-          {zoomLevel > 100 && <RotateCcw className="w-3 h-3 text-[#F5C77E]" />}
+          {zoomLevel > 100 && <RotateCcw className="w-3 h-3 text-[#E0B04A]" />}
         </button>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isAdminAuthenticated } from '@/lib/session';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -144,6 +145,9 @@ export async function GET(req: Request) {
 // ─── POST /api/promotion-banners ─────────────────────────────────────────────
 export async function POST(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const body = await req.json();
     const title = String(body.title || '').trim();
     if (!title) {
@@ -194,6 +198,9 @@ export async function POST(req: Request) {
 // ─── PATCH /api/promotion-banners ────────────────────────────────────────────
 export async function PATCH(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const body = await req.json();
     const id = String(body.id || body._id || '').trim();
     if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {
@@ -265,6 +272,9 @@ export async function PATCH(req: Request) {
 // ─── DELETE /api/promotion-banners?id=... ────────────────────────────────────
 export async function DELETE(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Admin session required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const id = String(searchParams.get('id') || '').trim();
     if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {

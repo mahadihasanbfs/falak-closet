@@ -1,9 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { createPathaoShipment, calculateOrderWeight } from '@/lib/shipping/pathao';
+import { createPathaoShipment, calculateOrderWeight, isPathaoConfigured } from '@/lib/shipping/pathao';
+import { isAdminAuthenticated } from '@/lib/session';
 import { serializeOrder } from '@/lib/orders';
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Your admin session ended. Please log in again.' }, { status: 401 });
+  }
+  if (!(await isPathaoConfigured())) {
+    return NextResponse.json(
+      { success: false, error: 'Pathao is not set up yet. Add your Pathao details in Store settings, then try again.' },
+      { status: 400 }
+    );
+  }
   try {
     const body = await req.json();
     const {
@@ -154,8 +164,11 @@ export async function POST(req: NextRequest) {
       order: serializeOrder(updatedOrder),
     });
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : 'Pathao dispatch failed';
+    const raw = err instanceof Error ? err.message : 'Pathao dispatch failed';
+    const errorMsg = /oauth token error|credentials/i.test(raw)
+      ? `Pathao rejected the login details. Check them in Store settings and press Test connection. (${raw})`
+      : raw;
     console.error('[POST /api/admin/orders/dispatch-pathao]', err);
-    return NextResponse.json({ success: false, error: errorMsg }, { status: 500 });
+    return NextResponse.json({ success: false, error: errorMsg }, { status: 502 });
   }
 }

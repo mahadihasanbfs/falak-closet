@@ -5,6 +5,7 @@ import { Settings, Database, RefreshCw, CheckCircle2, KeyRound, CloudUpload, Pho
 import { uploadImages } from '@/lib/cloudinary';
 import { toEnglishNumber } from '@/lib/utils';
 import type { Product } from '@/data/products';
+import { PathaoSettingsCard } from './PathaoSettingsCard';
 
 interface SettingsTabProps {
   dbSource: string;
@@ -730,6 +731,9 @@ export function SettingsTab({
           </div>
         </div>
       </div>
+
+      {/* Pathao courier */}
+      <PathaoSettingsCard />
 
       {/* bKash Payment Settings */}
       <div className="p-6 bg-white rounded-3xl border border-stone-200 shadow-sm space-y-6">

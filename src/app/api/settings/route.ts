@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { SITE_SETTINGS_TAG } from '@/lib/fetcher';
+import { PATHAO_SETTING_KEY } from '@/lib/shipping/pathaoConfig';
 import { broadcastSocketEventServer } from '@/lib/socketServerBroadcast';
 
 function errorMessage(err: unknown) {
@@ -66,6 +67,10 @@ export async function GET(req: Request) {
 
     if (!key) {
       return NextResponse.json({ success: false, error: 'Key is required' }, { status: 400 });
+    }
+    // Courier credentials are private: only /api/admin/pathao may touch them.
+    if (key === PATHAO_SETTING_KEY) {
+      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
 
     let setting = await prisma.siteSetting.findUnique({
@@ -166,6 +171,9 @@ export async function POST(req: Request) {
 
     if (!key || !value) {
       return NextResponse.json({ success: false, error: 'Key and value are required' }, { status: 400 });
+    }
+    if (key === PATHAO_SETTING_KEY) {
+      return NextResponse.json({ success: false, error: 'Use the Pathao settings endpoint' }, { status: 400 });
     }
 
     const validationError = validateSettingValue(key, value);

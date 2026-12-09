@@ -278,6 +278,36 @@ function PathaoDispatchModal({ order, onClose, onSuccess }: PathaoDispatchModalP
   const [estimatedFee, setEstimatedFee] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dispatchError, setDispatchError] = useState<string | null>(null);
+  const [dispatched, setDispatched] = useState<{ consignmentId: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  // Bring the error into view so it is never missed on a long form.
+  useEffect(() => {
+    if (dispatchError) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [dispatchError]);
+
+  // Saved Pathao setup (Store settings): connection status + dispatch defaults.
+  const [pathaoReady, setPathaoReady] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/admin/pathao')
+      .then((r) => r.json())
+      .then((d) => {
+        if (!alive || !d?.success) return;
+        const c = d.settings;
+        setPathaoReady(Boolean(c.configured));
+        setDeliveryType(c.defaultDeliveryType === 12 ? 12 : 48);
+        setItemWeight(Number(c.defaultWeight) >= 0.5 ? Number(c.defaultWeight) : 0.5);
+        if (c.defaultInstruction) setSpecialInstruction(c.defaultInstruction);
+      })
+      .catch(() => {
+        if (alive) setPathaoReady(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Load Pathao Cities
   useEffect(() => {
@@ -405,6 +435,20 @@ function PathaoDispatchModal({ order, onClose, onSuccess }: PathaoDispatchModalP
       return;
     }
 
+    const phoneDigits = recipientPhone.replace(/\D/g, '');
+    if (!recipientName.trim()) {
+      setDispatchError('Recipient name is required.');
+      return;
+    }
+    if (!/^(01\d{9}|8801\d{9})$/.test(phoneDigits)) {
+      setDispatchError('Recipient phone must be an 11-digit Bangladesh number, like 01712345678.');
+      return;
+    }
+    if (recipientAddress.trim().length < 10) {
+      setDispatchError('Address is too short. Pathao needs at least 10 characters.');
+      return;
+    }
+
     setIsSubmitting(true);
     setDispatchError(null);
 
@@ -439,12 +483,13 @@ function PathaoDispatchModal({ order, onClose, onSuccess }: PathaoDispatchModalP
 
       const data = await res.json();
       if (data.success) {
+        setDispatched({ consignmentId: String(data.consignmentId) });
         onSuccess(data.consignmentId, data.order);
       } else {
         setDispatchError(data.error || 'Failed to dispatch order to Pathao Courier');
       }
-    } catch (err: any) {
-      setDispatchError(err.message || 'Network error while dispatching to Pathao Courier');
+    } catch {
+      setDispatchError('Could not reach the server. Check your internet and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -471,6 +516,12 @@ function PathaoDispatchModal({ order, onClose, onSuccess }: PathaoDispatchModalP
               <p className="text-[10px] sm:text-[11px] text-rose-200/80 leading-snug mt-0.5 line-clamp-2 sm:line-clamp-none">
                 Verify recipient information, location IDs, and Pathao delivery speed options.
               </p>
+              {pathaoReady !== null && (
+                <p className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${pathaoReady ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-400/25 text-amber-100'}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${pathaoReady ? 'bg-emerald-300' : 'bg-amber-300'}`} />
+                  {pathaoReady ? 'Pathao connected' : 'Pathao not set up. Add it in Store settings'}
+                </p>
+              )}
             </div>
           </div>
           <button
@@ -482,14 +533,49 @@ function PathaoDispatchModal({ order, onClose, onSuccess }: PathaoDispatchModalP
           </button>
         </div>
 
-        {/* Modal Form Content */}
+        {dispatched ? (
+          <div className="flex-1 overflow-y-auto p-6 sm:p-10 text-center space-y-5" role="status">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+              <CheckCircle2 className="h-9 w-9" />
+            </div>
+            <div>
+              <h4 className="font-serif text-xl font-bold text-stone-900">Sent to Pathao</h4>
+              <p className="mt-1 text-sm text-stone-500">Order #{order.id} is on its way. Status is now Shipped.</p>
+            </div>
+            <div className="mx-auto max-w-sm rounded-2xl border border-stone-200 bg-stone-50 p-4 text-left text-xs space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-stone-500">Consignment ID</span>
+                <span className="flex items-center gap-2 font-mono font-bold text-stone-900">
+                  {dispatched.consignmentId}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(dispatched.consignmentId);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                    className="rounded-md border border-stone-300 px-2 py-0.5 text-[10px] font-bold text-stone-700 hover:border-stone-900 cursor-pointer"
+                  >
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                </span>
+              </div>
+              <div className="flex justify-between gap-3"><span className="text-stone-500">Recipient</span><span className="font-semibold text-stone-900 text-right">{recipientName}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-stone-500">Collect on delivery</span><span className="font-semibold text-stone-900">৳{amountToCollect}</span></div>
+            </div>
+            <button type="button" onClick={onClose} className="px-8 py-3 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold rounded-xl cursor-pointer">
+              Done
+            </button>
+          </div>
+        ) : (
         <form onSubmit={handleConfirmDispatch} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5">
           {dispatchError && (
-            <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3 text-rose-800 text-xs">
+            <div ref={errorRef} role="alert" className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3 text-rose-800 text-xs">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
               <div>
-                <p className="font-bold text-rose-900">Dispatch Error</p>
+                <p className="font-bold text-rose-900">Could not send to Pathao</p>
                 <p className="mt-0.5">{dispatchError}</p>
+                <p className="mt-1 text-rose-700/80">Nothing was sent. Fix this and press the button again.</p>
               </div>
             </div>
           )}
@@ -742,7 +828,7 @@ function PathaoDispatchModal({ order, onClose, onSuccess }: PathaoDispatchModalP
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting || !selectedCityId || !selectedZoneId}
+                disabled={isSubmitting || !selectedCityId || !selectedZoneId || pathaoReady === false}
                 className="px-5 py-2.5 bg-rose-900 hover:bg-rose-950 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-md inline-flex items-center gap-2 disabled:opacity-50"
               >
                 {isSubmitting ? (
@@ -758,6 +844,7 @@ function PathaoDispatchModal({ order, onClose, onSuccess }: PathaoDispatchModalP
             </div>
           </div>
         </form>
+        )}
       </div>
     </div>
   );
@@ -788,7 +875,7 @@ export function OrderDetailsModal({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
-      if (!data.configured) showToast({ type: 'info', title: 'Pathao not configured', subtitle: 'Add the Pathao credentials on the server.' });
+      if (!data.configured) showToast({ type: 'info', title: 'Pathao not configured', subtitle: 'Add your Pathao details in Store settings.' });
       else if (data.updated > 0) {
         showToast({ type: 'info', title: 'Updated from Pathao', subtitle: `Status: ${data.changes[0]?.to ?? 'changed'}` });
         onCourierSynced?.();
@@ -1216,7 +1303,6 @@ export function OrderDetailsModal({
               subtitle: `Order successfully dispatched! Consignment ID: ${consignmentId}`
             });
             onUpdateOrderStatus(order.id, 'Shipped');
-            setIsPathaoModalOpen(false);
           }}
         />
       )}

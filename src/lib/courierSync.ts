@@ -65,7 +65,7 @@ export interface SyncResult {
  * `orderNumber` limits it to one order; otherwise the least recently touched orders go first.
  */
 export async function syncOrdersFromPathao(opts: { orderNumber?: string; limit?: number } = {}): Promise<SyncResult> {
-  const result: SyncResult = { configured: isPathaoConfigured(), checked: 0, updated: 0, failed: 0, changes: [] };
+  const result: SyncResult = { configured: await isPathaoConfigured(), checked: 0, updated: 0, failed: 0, changes: [] };
   if (!result.configured) return result;
 
   const orders = await prisma.order.findMany({

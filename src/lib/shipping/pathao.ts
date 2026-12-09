@@ -6,6 +6,7 @@
  */
 
 import type { ORDER_STATUSES } from '@/lib/orders';
+import { loadPathaoSettings } from '@/lib/shipping/pathaoConfig';
 
 export const PATHAO_DELIVERY_TYPES = {
   NORMAL: 48,
@@ -124,16 +125,23 @@ export function calculateOrderWeight(items: Array<{ product?: any; quantity: num
   return clamped;
 }
 
-function getPathaoConfig() {
-  const rawBaseUrl = process.env.PATHAO_BASE_URL || 'https://api-hermes.pathao.com';
+/** Admin-saved values (Store settings) win; the PATHAO_* env variables are the fallback. */
+async function getPathaoConfig() {
+  const saved = await loadPathaoSettings();
+  const rawBaseUrl = saved.baseUrl || process.env.PATHAO_BASE_URL || 'https://api-hermes.pathao.com';
   const baseUrl = rawBaseUrl.trim().replace(/\/+$/, '');
-  const clientId = (process.env.PATHAO_CLIENT_ID || '').trim();
-  const clientSecret = (process.env.PATHAO_CLIENT_SECRET || '').trim();
-  const username = (process.env.PATHAO_USERNAME || '').trim();
-  const password = (process.env.PATHAO_PASSWORD || '').trim();
-  const storeId = (process.env.PATHAO_STORE_ID || '').trim();
+  const clientId = (saved.clientId || process.env.PATHAO_CLIENT_ID || '').trim();
+  const clientSecret = (saved.clientSecret || process.env.PATHAO_CLIENT_SECRET || '').trim();
+  const username = (saved.username || process.env.PATHAO_USERNAME || '').trim();
+  const password = (saved.password || process.env.PATHAO_PASSWORD || '').trim();
+  const storeId = (saved.storeId || process.env.PATHAO_STORE_ID || '').trim();
 
   return { baseUrl, clientId, clientSecret, username, password, storeId };
+}
+
+/** Forget the cached access token (call after credentials change). */
+export function resetPathaoToken() {
+  cachedToken = null;
 }
 
 /** Default mock cities for testing when API credentials are missing or unconfigured */
@@ -207,7 +215,7 @@ const TEST_MOCK_AREAS: Record<number, PathaoArea[]> = {
  * Obtains or reuses a valid Pathao OAuth access token.
  */
 export async function getPathaoAccessToken(): Promise<string> {
-  const config = getPathaoConfig();
+  const config = await getPathaoConfig();
 
   if (!config.clientId || !config.clientSecret || config.clientId.includes('your-pathao')) {
     throw new Error('Pathao credentials are unconfigured or using placeholder values.');
@@ -264,7 +272,7 @@ export async function getPathaoAccessToken(): Promise<string> {
  * Helper for authorized GET requests to Pathao API.
  */
 async function pathaoGet<T>(endpoint: string): Promise<T> {
-  const config = getPathaoConfig();
+  const config = await getPathaoConfig();
   const token = await getPathaoAccessToken();
   const url = `${config.baseUrl}${endpoint}`;
 
@@ -291,7 +299,7 @@ async function pathaoGet<T>(endpoint: string): Promise<T> {
  * Helper for authorized POST requests to Pathao API.
  */
 async function pathaoPost<T>(endpoint: string, body: Record<string, unknown>): Promise<T> {
-  const config = getPathaoConfig();
+  const config = await getPathaoConfig();
   const token = await getPathaoAccessToken();
   const url = `${config.baseUrl}${endpoint}`;
 
@@ -414,7 +422,7 @@ export async function getPathaoStores(): Promise<Array<{ store_id: number; store
 export async function getPathaoDeliveryFee(
   req: PathaoPriceQuoteRequest
 ): Promise<PathaoPriceQuoteResponse> {
-  const config = getPathaoConfig();
+  const config = await getPathaoConfig();
   const rawStoreId = req.storeId || config.storeId;
   const storeIdNum = rawStoreId ? parseInt(String(rawStoreId), 10) : undefined;
 
@@ -475,7 +483,7 @@ export async function getPathaoDeliveryFee(
 export async function createPathaoShipment(
   req: PathaoCreateShipmentRequest
 ): Promise<PathaoCreateShipmentResponse> {
-  const config = getPathaoConfig();
+  const config = await getPathaoConfig();
   const rawStoreId = req.storeId || config.storeId;
   let activeStoreId = rawStoreId ? parseInt(String(rawStoreId), 10) : undefined;
 
@@ -614,8 +622,8 @@ export function mapPathaoStatusToOrderStatus(rawPathaoStatus: string): {
 }
 
 /** True when Pathao API credentials are present (not placeholders). */
-export function isPathaoConfigured(): boolean {
-  const c = getPathaoConfig();
+export async function isPathaoConfigured(): Promise<boolean> {
+  const c = await getPathaoConfig();
   return Boolean(c.clientId && c.clientSecret && !c.clientId.includes('your-pathao'));
 }
 
@@ -632,7 +640,7 @@ export interface PathaoOrderInfo {
  * GET /aladdin/api/v1/orders/{consignment_id}/info
  */
 export async function getPathaoOrderInfo(consignmentId: string): Promise<PathaoOrderInfo> {
-  const config = getPathaoConfig();
+  const config = await getPathaoConfig();
   const token = await getPathaoAccessToken();
   const res = await fetch(`${config.baseUrl}/aladdin/api/v1/orders/${encodeURIComponent(consignmentId)}/info`, {
     method: 'GET',

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Images,
   Plus,
@@ -15,8 +15,9 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { HeroSlideView } from '@/lib/heroSlides';
-import { ImageUploader } from '@/components/ui/ImageUploader';
-import { toAbsoluteUrl } from '@/lib/cloudinary';
+import { toAbsoluteUrl, uploadImages } from '@/lib/cloudinary';
+import { HeroImageCropper } from '@/components/admin/HeroImageCropper';
+import { HERO_IMAGE } from '@/lib/heroImage';
 import { SmartImage } from '@/components/ui/SmartImage';
 
 const EMPTY_FORM = {
@@ -50,6 +51,35 @@ export function HeroSlidesTab() {
 
   // Form State
   const [formData, setFormData] = useState({ ...EMPTY_FORM });
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const pickFile = (files: FileList | null) => {
+    const f = files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!f) return;
+    if (!f.type.startsWith('image/')) {
+      setUploadError(`"${f.name}" is not an image.`);
+      return;
+    }
+    setUploadError(null);
+    setCropFile(f);
+  };
+
+  const uploadCropped = async (cropped: File) => {
+    setCropFile(null);
+    setUploading(true);
+    try {
+      const [res] = await uploadImages([cropped], 'hero');
+      if (res?.url) setFormData((prev) => ({ ...prev, image: res.url }));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const fetchSlides = async () => {
     setIsLoading(true);
@@ -400,31 +430,21 @@ export function HeroSlidesTab() {
             </div>
 
             <form onSubmit={handleSaveSlide} className="p-6 space-y-4 flex-1 overflow-y-auto">
-              {/* Live mini preview — same palette as the storefront hero */}
-              <div className="relative h-28 rounded-2xl overflow-hidden bg-[#0D153A] border border-stone-200">
-                {formData.image && (
-                  <SmartImage
-                    src={formData.image}
-                    alt=""
-                    fill
-                    sizes="(max-width: 768px) 100vw, 640px"
-                    className="object-cover opacity-90"
-                  />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-r from-[#0D153A] via-[#0D153A]/90 to-transparent" />
-                <div className="absolute inset-0 p-4 flex flex-col justify-center text-white space-y-1">
-                  {formData.tag && (
-                    <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-[#F2C76E]">
-                      {formData.tag}
+              {/* Preview at the exact storefront frame */}
+              <div
+                className="relative w-full overflow-hidden rounded-2xl ring-1 ring-[#E6D9AE]"
+                style={{ aspectRatio: `${HERO_IMAGE.width} / ${HERO_IMAGE.height}`, background: HERO_IMAGE.background }}
+              >
+                {formData.image ? (
+                  <SmartImage src={formData.image} alt="" fill sizes="640px" className="object-cover" />
+                ) : (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[#8A6510]">
+                    <ImageIcon className="h-6 w-6" />
+                    <span className="text-[11px] font-semibold">
+                      {HERO_IMAGE.width} × {HERO_IMAGE.height} px
                     </span>
-                  )}
-                  <span className="text-sm font-extrabold leading-tight line-clamp-2">
-                    {formData.title || 'Slide title preview'}
-                  </span>
-                  <span className="text-[10px] text-stone-200 line-clamp-1">
-                    {formData.subtitle || 'Subtitle preview'}
-                  </span>
-                </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -477,18 +497,30 @@ export function HeroSlidesTab() {
                     placeholder="https://…"
                     className="flex-1 px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#A80C14]"
                   />
-                  <ImageUploader
-                    folder="hero"
-                    label="Upload"
-                    onUploaded={(results) => {
-                      if (results[0]?.url) {
-                        setFormData((prev) => ({ ...prev, image: results[0].url }));
-                      }
-                    }}
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3.5 py-2.5 bg-white hover:bg-stone-50 text-stone-900 border border-dashed border-stone-400 hover:border-stone-900 font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-wait"
+                  >
+                    {uploading ? (
+                      <span className="w-3.5 h-3.5 border-2 border-stone-300 border-t-stone-900 rounded-full animate-spin" />
+                    ) : (
+                      <ImageIcon className="w-3.5 h-3.5 text-[#8A6510]" />
+                    )}
+                    {uploading ? 'Uploading…' : 'Upload & crop'}
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => pickFile(e.target.files)}
+                    className="hidden"
                   />
                 </div>
+                {uploadError && <p className="text-[10px] font-bold text-rose-600">{uploadError}</p>}
                 <p className="text-[10px] text-stone-400">
-                  Upload (auto-optimized to WebP) or paste a full URL. Recommended: landscape 1920×800 px. Must be a full https:// URL. Embedded (base64) images are not stored.
+                  Picture size is fixed at {HERO_IMAGE.width}×{HERO_IMAGE.height} px (5:2). After you pick a picture you can move and zoom it to fit. A pasted link is shown in the same frame.
                 </p>
               </div>
 
@@ -609,6 +641,10 @@ export function HeroSlidesTab() {
             </div>
           </div>
         </div>
+      )}
+
+      {cropFile && (
+        <HeroImageCropper key={cropFile.name + cropFile.lastModified} file={cropFile} onCancel={() => setCropFile(null)} onDone={uploadCropped} />
       )}
     </div>
   );

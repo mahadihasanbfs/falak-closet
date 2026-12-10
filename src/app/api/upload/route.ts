@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { prisma } from '@/lib/prisma';
+import { HERO_IMAGE } from '@/lib/heroImage';
 
 /**
  * Image & Media upload/delete endpoint.
@@ -44,7 +45,8 @@ function safeFolder(raw: unknown): string {
  */
 async function optimizeImage(
   input: Buffer,
-  mime: string
+  mime: string,
+  folder = ''
 ): Promise<{ data: Buffer; contentType: string; width: number | null; height: number | null; ext: string }> {
   if (mime === 'image/gif' || mime === 'image/svg+xml') {
     return { data: input, contentType: mime, width: null, height: null, ext: mime.split('/')[1].replace('+xml', '') };
@@ -52,7 +54,13 @@ async function optimizeImage(
   try {
     const { data, info } = await sharp(input, { failOn: 'none' })
       .rotate()
-      .resize({ width: MAX_DIMENSION, height: MAX_DIMENSION, fit: 'inside', withoutEnlargement: true })
+      .resize(
+        // Homepage slides are always stored at one fixed size; the admin cropper
+        // already exports it, so this only trims uploads made another way.
+        folder === 'hero'
+          ? { width: HERO_IMAGE.width, height: HERO_IMAGE.height, fit: 'cover', position: 'centre' }
+          : { width: MAX_DIMENSION, height: MAX_DIMENSION, fit: 'inside', withoutEnlargement: true }
+      )
       .webp({ quality: WEBP_QUALITY, effort: 4 })
       .toBuffer({ resolveWithObject: true });
     // Keep the original if re-encoding somehow made it larger.
@@ -129,7 +137,7 @@ export async function POST(req: Request) {
     try {
       const original = Buffer.from(await file.arrayBuffer());
       const opt = isImage
-        ? await optimizeImage(original, file.type)
+        ? await optimizeImage(original, file.type, folder)
         : { data: original, contentType: file.type, width: null, height: null, ext: file.type.split('/')[1] || 'mp4' };
       const buffer = Buffer.from(opt.data);
       const baseName = (file.name || 'image').replace(/\.[^.]+$/, '');

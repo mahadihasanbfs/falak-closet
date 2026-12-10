@@ -12,13 +12,11 @@ interface HeroCarouselProps {
   slides: HeroSlideView[];
 }
 
-/** Horizontal px a swipe must travel before it counts as prev/next. */
-const SWIPE_THRESHOLD = 48;
 
 export function HeroCarousel({ slides }: HeroCarouselProps) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const touchStartX = useRef<number | null>(null);
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Autoplay pauses on hover/focus/touch so a reader can dwell on a slide.
   useEffect(() => {
@@ -29,56 +27,49 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
     return () => clearInterval(timer);
   }, [isPaused, slides.length]);
 
+  useEffect(() => () => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+  }, []);
+
   if (slides.length === 0) return null;
 
   const safeIndex = Math.min(currentSlide, slides.length - 1);
   const handleNext = () => setCurrentSlide((prev) => (prev + 1) % slides.length);
   const handlePrev = () => setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
 
-  const dotsEl = (
-            <div className="flex items-center gap-1.5">
-              {slides.map((_, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setCurrentSlide(idx)}
-                  className={`relative h-1 rounded-full transition-all duration-300 cursor-pointer after:absolute after:-inset-3 after:content-[''] ${safeIndex === idx ? 'w-7 bg-[#2B2112]' : 'w-2 bg-[#2B2112]/25 hover:bg-[#2B2112]/45'}`}
-                  aria-label={`Go to slide ${idx + 1}`}
-                  aria-current={safeIndex === idx}
-                />
-              ))}
-            </div>
-  );
+  /** Touch pauses autoplay; it resumes a few seconds after the finger lifts. */
+  const pauseForTouch = () => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+    setIsPaused(true);
+  };
+  const resumeLater = () => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+    resumeTimer.current = setTimeout(() => setIsPaused(false), 4000);
+  };
 
   return (
     <div
-      className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-3 mb-3 sm:my-6"
+      className="relative mx-auto mb-3 mt-3 w-full max-w-7xl sm:my-6 lg:px-8"
       role="region"
       aria-roledescription="carousel"
       aria-label="Featured promotions"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      onFocus={() => setIsPaused(true)}
-      onBlur={() => setIsPaused(false)}
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0].clientX;
-        setIsPaused(true);
-      }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current != null) {
-          const dx = e.changedTouches[0].clientX - touchStartX.current;
-          if (Math.abs(dx) > SWIPE_THRESHOLD) {
-            if (dx < 0) handleNext();
-            else handlePrev();
-          }
-        }
-        touchStartX.current = null;
-        // Give the reader a beat before autoplay resumes.
-        setTimeout(() => setIsPaused(false), 4000);
-      }}
     >
-      <div className="relative overflow-hidden rounded-2xl border border-[#E0B04A]/30 bg-[#FBF6E9] sm:rounded-3xl">
-        {/* The whole artwork is always visible: the frame uses the image's own 2000x738 ratio. */}
-        <div className="relative aspect-[4/3.7] w-full sm:aspect-[16/9] lg:aspect-[2000/738]">
+      {/* Phone/tablet: swipeable cards, the next one peeks in from the right. */}
+      <MobilePeek
+        slides={slides}
+        index={safeIndex}
+        paused={isPaused}
+        onIndexChange={setCurrentSlide}
+        onTouchStart={pauseForTouch}
+        onTouchEnd={resumeLater}
+      />
+
+      {/* Laptop: one wide banner with the copy over a soft ivory fade. */}
+      <div className="relative hidden overflow-hidden rounded-3xl border border-[#E0B04A]/30 bg-[#FBF6E9] lg:block">
+        {/* 5:2 matches HERO_IMAGE in src/lib/heroImage.ts */}
+        <div className="relative aspect-[5/2] w-full">
           {slides.map((slide, idx) => (
             <div
               key={slide.id}
@@ -91,37 +82,171 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                 fill
                 priority={idx === 0}
                 loading={idx === 0 ? 'eager' : 'lazy'}
-                sizes="(max-width: 1280px) 100vw, 1216px"
-                className="object-cover object-[88%_center] lg:object-center"
+                sizes="1216px"
+                className="object-cover object-center"
               />
             </div>
           ))}
-
-          {/* Copy sits over a soft ivory fade: from the left on laptop, from the bottom on phone/tablet */}
-          <div className="absolute inset-0 flex items-end bg-gradient-to-t from-[#FBF6E9] from-30% via-[#FBF6E9]/55 via-50% to-transparent to-72% lg:items-center lg:bg-gradient-to-r lg:from-30% lg:via-[#FBF6E9]/70 lg:via-50% lg:to-transparent lg:to-75%">
-            <HeroCopy slide={slides[safeIndex]} aside={slides.length > 1 ? dotsEl : null} className="w-full px-5 pb-5 sm:px-8 sm:pb-7 lg:w-auto lg:max-w-[46%] lg:pb-0 lg:pl-14 lg:pr-0" />
+          <div className="absolute inset-0 flex items-center bg-gradient-to-r from-[#FBF6E9] from-30% via-[#FBF6E9]/70 via-50% to-transparent to-75%">
+            <HeroCopy slide={slides[safeIndex]} className="w-auto max-w-[46%] pl-14" />
           </div>
         </div>
 
         {slides.length > 1 && (
-          <div className="hidden items-center justify-center gap-3 pb-5 lg:flex lg:absolute lg:bottom-5 lg:left-14 lg:justify-start lg:pb-0">
+          <div className="absolute bottom-5 left-14 flex items-center gap-3">
             <button
               onClick={handlePrev}
-              className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#C99A2E]/50 bg-white/70 text-[#2B2112] transition-colors hover:bg-[#2B2112] hover:text-[#F4DE9A] active:scale-90 cursor-pointer sm:flex"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C99A2E]/50 bg-white/70 text-[#2B2112] transition-colors hover:bg-[#2B2112] hover:text-[#F4DE9A] active:scale-90 cursor-pointer"
               aria-label="Previous slide"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            {dotsEl}
+            <div className="flex items-center gap-1.5">
+              {slides.map((_, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => setCurrentSlide(idx)}
+                  className={`relative h-1 rounded-full transition-all duration-300 cursor-pointer after:absolute after:-inset-3 after:content-[''] ${safeIndex === idx ? 'w-7 bg-[#2B2112]' : 'w-2 bg-[#2B2112]/25 hover:bg-[#2B2112]/45'}`}
+                  aria-label={`Go to slide ${idx + 1}`}
+                  aria-current={safeIndex === idx}
+                />
+              ))}
+            </div>
             <button
               onClick={handleNext}
-              className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#C99A2E]/50 bg-white/70 text-[#2B2112] transition-colors hover:bg-[#2B2112] hover:text-[#F4DE9A] active:scale-90 cursor-pointer sm:flex"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C99A2E]/50 bg-white/70 text-[#2B2112] transition-colors hover:bg-[#2B2112] hover:text-[#F4DE9A] active:scale-90 cursor-pointer"
               aria-label="Next slide"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function MobilePeek({
+  slides,
+  index,
+  paused,
+  onIndexChange,
+  onTouchStart,
+  onTouchEnd
+}: {
+  slides: HeroSlideView[];
+  index: number;
+  paused: boolean;
+  onIndexChange: (i: number) => void;
+  onTouchStart: () => void;
+  onTouchEnd: () => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const fromScroll = useRef(false);
+
+  // Autoplay/progress taps move the track; a finger swipe only updates the index.
+  useEffect(() => {
+    if (fromScroll.current) {
+      fromScroll.current = false;
+      return;
+    }
+    const track = trackRef.current;
+    const card = cardRefs.current[index];
+    if (!track || !card) return;
+    track.scrollTo({ left: card.offsetLeft - track.offsetLeft - 16, behavior: 'smooth' });
+  }, [index]);
+
+  const onScroll = () => {
+    const track = trackRef.current;
+    if (!track) return;
+    const center = track.scrollLeft + track.clientWidth / 2;
+    let best = 0;
+    let bestDist = Infinity;
+    cardRefs.current.forEach((card, i) => {
+      if (!card) return;
+      const mid = card.offsetLeft - track.offsetLeft + card.clientWidth / 2;
+      const d = Math.abs(mid - center);
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    });
+    if (best !== index) {
+      fromScroll.current = true;
+      onIndexChange(best);
+    }
+  };
+
+  const single = slides.length === 1;
+  const current = slides[index] ?? slides[0];
+
+  return (
+    <div className="lg:hidden">
+      <div
+        ref={trackRef}
+        onScroll={onScroll}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-px-4 px-4 sm:gap-6 sm:scroll-px-6 sm:px-6"
+      >
+        {slides.map((slide, i) => (
+          <div
+            key={slide.id}
+            ref={(el) => {
+              cardRefs.current[i] = el;
+            }}
+            aria-hidden={i !== index}
+            className="w-full shrink-0 snap-start"
+          >
+            <Link
+              href={slide.ctaLink}
+              tabIndex={i === index ? 0 : -1}
+              className="relative block aspect-[5/2] overflow-hidden rounded-2xl bg-[#FBF6E9] ring-1 ring-[#EFE6CC] transition-transform active:scale-[0.99]"
+            >
+              <Image
+                src={slide.image}
+                alt={slide.title}
+                fill
+                priority={i === 0}
+                loading={i === 0 ? 'eager' : 'lazy'}
+                sizes="(max-width: 1024px) 100vw"
+                className="object-cover"
+              />
+            </Link>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 flex items-center justify-between px-5 sm:px-7">
+        <div className="flex items-center gap-1.5">
+          {!single &&
+            slides.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => onIndexChange(i)}
+                aria-label={`Go to slide ${i + 1}`}
+                aria-current={i === index}
+                className={`relative h-[3px] overflow-hidden rounded-full bg-[#2B2112]/12 transition-all duration-300 after:absolute after:-inset-3 after:content-[''] ${i === index ? 'w-8' : 'w-3'}`}
+              >
+                {i === index && (
+                  <span
+                    key={`${s.id}-${index}`}
+                    className="absolute inset-0 origin-left bg-[#2B2112] [animation:hero-progress_6s_linear_forwards]"
+                    style={{ animationPlayState: paused ? 'paused' : 'running' }}
+                  />
+                )}
+              </button>
+            ))}
+        </div>
+        <Link
+          href={current.ctaLink}
+          className="inline-flex min-h-[32px] items-center gap-1 text-[12px] font-medium tracking-wide text-[#2B2112]"
+        >
+          {current.ctaText || 'Shop now'}
+          <ArrowRight className="h-3.5 w-3.5 text-[#C99A2E]" />
+        </Link>
       </div>
     </div>
   );

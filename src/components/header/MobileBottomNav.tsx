@@ -423,7 +423,7 @@ export function MobileBottomNav() {
           Safe-area padded so the iOS home indicator never overlaps it. */}
       <div className="lg:hidden fixed inset-x-0 bottom-0 z-50 pointer-events-none select-none">
         <nav
-          className="pointer-events-auto grid grid-cols-5 rounded-t-[28px] rounded-b-none border border-b-0 border-[#EFE6CC] bg-white/95 px-2 pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-10px_30px_-14px_rgba(43,33,18,0.3)] backdrop-blur-xl"
+          className="pointer-events-auto grid grid-cols-5 rounded-t-[14px] rounded-b-none border border-b-0 border-[#EFE6CC] bg-white/95 px-2 pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-10px_30px_-14px_rgba(43,33,18,0.3)] backdrop-blur-xl"
           aria-label="Main navigation"
         >
           {navItems.map((item) => {

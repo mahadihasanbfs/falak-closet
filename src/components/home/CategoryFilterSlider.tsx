@@ -140,7 +140,7 @@ export function CategoryFilterSlider({ onSelectFilter, activeFilter }: CategoryF
         <span aria-hidden className="hidden h-px w-12 bg-gradient-to-l from-transparent to-[#C99A2E]/60 sm:block" />
       </div>
 
-      <div className="no-scrollbar -mx-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-5 sm:px-0 sm:[&>*:first-child]:ml-auto sm:[&>*:last-child]:mr-auto">
+      <div className="no-scrollbar -mx-4 flex snap-x scroll-pl-4 gap-2.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-5 sm:px-0 sm:[&>*:first-child]:ml-auto sm:[&>*:last-child]:mr-auto">
         {cards.categories.map((t) => (
           <StyleCard key={`c-${t.name}`} tile={t} kind="category" active={isActive('category', t.name)} onPick={() => pick('category', t.name)} />
         ))}
@@ -161,7 +161,7 @@ function StyleCard({ tile, kind, active, onPick }: { tile: CategoryTile; kind: '
       type="button"
       onClick={onPick}
       aria-pressed={active}
-      className={`group relative aspect-[3/4] w-[38vw] max-w-[200px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-t-[999px] rounded-b-2xl bg-[#2B2112] text-left outline-none transition-all duration-300 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#C99A2E] focus-visible:ring-offset-2 sm:w-[170px] lg:w-[200px] ${
+      className={`group relative aspect-[3/4] w-[28vw] max-w-[200px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-t-[999px] rounded-b-2xl bg-[#2B2112] text-left outline-none transition-all duration-300 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#C99A2E] focus-visible:ring-offset-2 sm:w-[170px] lg:w-[200px] ${
         active ? 'ring-2 ring-[#C99A2E] ring-offset-2' : 'ring-1 ring-[#E0B04A]/40 hover:ring-[#C99A2E]'
       }`}
     >
@@ -170,7 +170,7 @@ function StyleCard({ tile, kind, active, onPick }: { tile: CategoryTile; kind: '
           src={src}
           alt=""
           fill
-          sizes="200px"
+          sizes="(max-width: 640px) 28vw, 200px"
           onError={() => setFailed((n) => n + 1)}
           className="object-cover transition-transform duration-700 group-hover:scale-105"
         />
@@ -178,10 +178,10 @@ function StyleCard({ tile, kind, active, onPick }: { tile: CategoryTile; kind: '
         <Star8 className="absolute left-1/2 top-[38%] h-14 w-14 -translate-x-1/2 -translate-y-1/2 text-[#C99A2E]/40" />
       )}
       <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#2B2112]/90 via-[#2B2112]/25 to-transparent" />
-      <span className="absolute inset-x-0 bottom-0 flex flex-col items-center px-2 pb-3.5 text-center">
-        <span className="text-[9px] font-semibold uppercase tracking-[0.24em] text-[#E0B04A]">{kind === 'category' ? 'Collection' : 'Occasion'}</span>
-        <span className="mt-1 font-serif text-[15px] leading-tight text-[#FFF9EA] sm:text-[17px]">{tile.name}</span>
-        {tile.count > 0 && <span className="mt-1 text-[11px] text-[#F4DE9A]/80">{tile.count} designs</span>}
+      <span className="absolute inset-x-0 bottom-0 flex flex-col items-center px-1.5 pb-2.5 text-center sm:px-2 sm:pb-3.5">
+        <span className="text-[7.5px] font-semibold uppercase tracking-[0.2em] text-[#E0B04A] sm:text-[9px] sm:tracking-[0.24em]">{kind === 'category' ? 'Collection' : 'Occasion'}</span>
+        <span className="mt-0.5 line-clamp-2 font-serif text-[12.5px] leading-tight text-[#FFF9EA] sm:mt-1 sm:text-[17px]">{tile.name}</span>
+        {tile.count > 0 && <span className="mt-0.5 text-[9.5px] text-[#F4DE9A]/80 sm:mt-1 sm:text-[11px]">{tile.count} designs</span>}
       </span>
     </button>
   );

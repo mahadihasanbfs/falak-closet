@@ -38,7 +38,8 @@ import { getProductSchema, getBreadcrumbSchema } from '@/lib/schema';
 import { ProductZoomModal } from '@/components/product/ProductZoomModal';
 import { ProductVariationsGrid, type VariationDisplayItem } from '@/components/product/ProductVariationsGrid';
 import { ProductSummarySidebar } from '@/components/product/ProductSummarySidebar';
-import { ProductGallery } from '@/components/product/ProductGallery';
+import { ProductGallery, MAIN_IMAGE_SIZES } from '@/components/product/ProductGallery';
+import { getImageProps } from 'next/image';
 import { MobileQuickBuy } from '@/components/product/MobileQuickBuy';
 import { MobileProductBottomBar } from '@/components/product/MobileProductBottomBar';
 import { MobileCartBar } from '@/components/product/MobileCartBar';
@@ -174,15 +175,20 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     initialSize: sizeQueryParam
   });
 
-  // Preload all gallery and variation images in background for instant 0ms switching
+  // Preload the other colours in exactly the size the gallery will ask for, once
+  // the first photo has had a head start.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    imagesList.forEach((url) => {
-      if (url && typeof url === 'string') {
-        const img = new Image();
-        img.src = url;
-      }
-    });
+    const timer = setTimeout(() => {
+      imagesList.forEach((url) => {
+        const { props } = getImageProps({ src: url, alt: '', fill: true, sizes: MAIN_IMAGE_SIZES });
+        const img = new window.Image();
+        img.fetchPriority = 'low';
+        if (props.sizes) img.sizes = props.sizes;
+        if (props.srcSet) img.srcset = props.srcSet;
+        img.src = props.src;
+      });
+    }, 800);
+    return () => clearTimeout(timer);
   }, [imagesList]);
 
 

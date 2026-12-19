@@ -7,6 +7,9 @@ import { Product, ProductColor } from '@/data/products';
 import { formatCurrency } from '@/lib/utils';
 import { ProductZoomModal } from '@/components/product/ProductZoomModal';
 
+/** Shared with the preloader on the product page, so both ask for the same file. */
+export const MAIN_IMAGE_SIZES = '(max-width: 1024px) 100vw, 50vw';
+
 interface ProductGalleryProps {
   product: Product;
   imagesList: string[];
@@ -112,11 +115,22 @@ export function ProductGallery({
         }}
         className="relative h-[480px] sm:h-[460px] lg:h-[480px] xl:h-[620px] w-full rounded-3xl overflow-hidden bg-stone-100 border border-stone-200/90 shadow-sm group cursor-pointer flex-grow"
       >
+        {/* The thumbnail is already loaded: it shows the new colour at once,
+            while the large photo arrives on top of it. */}
         <SmartImage
+          key={`preview-${imagesList[currentIndex] || imagesList[0]}`}
+          src={imagesList[currentIndex] || imagesList[0]}
+          alt=""
+          fill
+          sizes="96px"
+          className="object-cover pointer-events-none"
+        />
+        <SmartImage
+          key={imagesList[currentIndex] || imagesList[0]}
           src={imagesList[currentIndex] || imagesList[0]}
           alt={product?.name || 'Product Image'}
           fill
-          sizes="(max-width: 1024px) 100vw, 50vw"
+          sizes={MAIN_IMAGE_SIZES}
           priority
           style={
             isHovering

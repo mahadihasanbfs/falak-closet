@@ -1,5 +1,6 @@
 'use client';
 
+import { SmartImage } from '@/components/ui/SmartImage';
 import React, { useEffect, useState } from 'react';
 import { ShoppingBag, X } from 'lucide-react';
 import { Product, ProductColor } from '@/data/products';
@@ -53,8 +54,7 @@ export function MobileProductBottomBar({ product, colorsList, focusColor, onFocu
         <div className="fixed inset-0 z-[1000] flex items-end bg-stone-900/50 animate-fade-in lg:hidden" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Choose options" className="flex max-h-[94dvh] w-full flex-col rounded-t-3xl bg-white animate-in slide-in-from-bottom duration-300">
             <div className="flex items-center gap-3 border-b border-[#EFE6CC] px-5 pb-4 pt-5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {activeImage && <img src={activeImage} alt="" className="h-14 w-14 shrink-0 rounded-xl border border-[#E6D9AE] object-cover" />}
+              {activeImage && <SmartImage src={activeImage} alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded-xl border border-[#E6D9AE] object-cover" />}
               <div className="min-w-0 flex-1">
                 <h3 className="line-clamp-2 font-serif text-[17px] font-semibold leading-snug text-[#2B2112]">{product.name}</h3>
                 <p className="mt-0.5 text-[13px] text-[#8A6510]">{formatCurrency(product.price)}</p>

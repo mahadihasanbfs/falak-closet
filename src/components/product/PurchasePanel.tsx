@@ -1,5 +1,6 @@
 'use client';
 
+import { SmartImage } from '@/components/ui/SmartImage';
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Heart, Minus, Plus, Share2, Trash2 } from 'lucide-react';
@@ -63,8 +64,7 @@ export function PurchasePanel({
                 return (
                   <li key={`${item.selectedColor}-${item.selectedSize}`} className="grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 py-4 lg:grid-cols-[64px_minmax(0,1fr)_112px_80px_32px] lg:gap-x-5">
                     <div className="relative h-16 w-16 overflow-hidden rounded-xl border border-[#E6D9AE] bg-[#FBF6E9] ring-1 ring-inset ring-[#E0B04A]/30">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {image && <img src={image} alt={item.selectedColor} className="h-full w-full object-cover" />}
+                      {image && <SmartImage src={image} alt={item.selectedColor} width={64} height={64} className="h-full w-full object-cover" />}
                     </div>
                     <div className="min-w-0">
                       <p className="flex items-center gap-2 font-serif text-[17px] font-semibold leading-tight text-[#2B2112]">

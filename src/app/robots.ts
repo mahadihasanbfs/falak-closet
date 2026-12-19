@@ -20,7 +20,15 @@ export default function robots(): MetadataRoute.Robots {
           '/*?q=',
           '/*?*sort=',
           '/*?*page=',
-          '/*?*wishlist='
+          '/*?*wishlist=',
+          // Every filter combination is a fresh server render; keep bots off them.
+          '/shop?*color=',
+          '/shop?*size=',
+          '/shop?*price=',
+          '/shop?*work=',
+          '/shop?*material=',
+          '/shop?*weather=',
+          '/shop?*subCategory='
         ]
       }
     ],

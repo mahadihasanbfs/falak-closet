@@ -1,3 +1,4 @@
+import { cdnCacheHeaders } from '@/lib/cdnCache';
 import { NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
@@ -90,7 +91,7 @@ export async function GET(req: Request) {
       });
     }
 
-    return NextResponse.json({ success: true, setting });
+    return NextResponse.json({ success: true, setting }, { headers: cdnCacheHeaders(req) });
   } catch (err) {
     console.error('[GET /api/settings]', err);
     return NextResponse.json({ success: false, error: 'Failed to fetch setting' }, { status: 500 });

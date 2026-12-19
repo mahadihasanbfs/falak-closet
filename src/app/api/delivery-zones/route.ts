@@ -1,3 +1,4 @@
+import { cdnCacheHeaders } from '@/lib/cdnCache';
 import { NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
@@ -59,7 +60,7 @@ const DEFAULT_ZONES = [
 ];
 
 // ─── GET /api/delivery-zones ──────────────────────────────────────────────────
-export async function GET() {
+export async function GET(req: Request) {
   try {
     let zones = await prisma.deliveryZone.findMany({
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
@@ -78,7 +79,7 @@ export async function GET() {
       });
     }
 
-    return NextResponse.json({ success: true, deliveryZones: zones });
+    return NextResponse.json({ success: true, deliveryZones: zones }, { headers: cdnCacheHeaders(req) });
   } catch (err) {
     console.error('[GET /api/delivery-zones]', err);
     return NextResponse.json({ success: false, error: 'Failed to fetch delivery zones' }, { status: 500 });

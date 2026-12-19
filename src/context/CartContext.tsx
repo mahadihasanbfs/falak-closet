@@ -258,9 +258,9 @@ export function CartProvider({
   // Announcement settings (Settings → Announcement Bar)
   const [announcement, setAnnouncement] = useState<Announcement | null>(initialAnnouncement ?? null);
 
-  const fetchStoreSettings = async () => {
+  const fetchStoreSettings = async (fresh = false) => {
     try {
-      const res = await fetch('/api/settings?key=store', { cache: 'no-store' });
+      const res = await fetch(`/api/settings?key=store${fresh ? '' : '&cdn=1'}`, fresh ? { cache: 'no-store' } : undefined);
       const data = await res.json();
       const threshold = Number(data?.setting?.value?.freeShippingThreshold);
       if (data.success && !isNaN(threshold) && threshold >= 0) {
@@ -297,9 +297,10 @@ export function CartProvider({
   };
 
   useEffect(() => {
-    fetchAnnouncement();
+    // The server layout already sent the announcement; only ask again if it did not.
+    if (!initialAnnouncement) fetchAnnouncement();
     const handleSettingsChanged = () => {
-      fetchStoreSettings();
+      fetchStoreSettings(true);
       fetchAnnouncement();
     };
     window.addEventListener('falak:settings-changed', handleSettingsChanged);
@@ -308,7 +309,7 @@ export function CartProvider({
 
   const fetchDeliveryZones = async () => {
     try {
-      const res = await fetch('/api/delivery-zones');
+      const res = await fetch('/api/delivery-zones?cdn=1');
       const data = await res.json();
       if (data.success && Array.isArray(data.deliveryZones)) {
         setDeliveryZones(data.deliveryZones);

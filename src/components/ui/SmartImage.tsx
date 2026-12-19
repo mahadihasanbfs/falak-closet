@@ -2,9 +2,7 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
-import { CldImage } from 'next-cloudinary';
 import { ImageOff } from 'lucide-react';
-import { isCloudinaryUrl } from '@/lib/cloudinary';
 
 interface SmartImageProps {
   src: string;
@@ -19,10 +17,8 @@ interface SmartImageProps {
 }
 
 /**
- * Cloudinary srcs render via CldImage (auto format/quality by default);
- * database images (/api/images/...), local paths, Unsplash, and data URLs
- * render via next/image. DB images (/api/images/...) go through next/image
- * (AVIF/WebP, resized); data URLs are unoptimized.
+ * Every source renders via next/image with the custom loader (src/lib/imageLoader.ts),
+ * which sizes Cloudinary, Unsplash and database images; data URLs are unoptimized.
  *
  * If an image cannot be loaded (deleted file, disabled Cloudinary account…) a quiet
  * placeholder is shown instead of a broken-image icon.
@@ -48,23 +44,6 @@ export function SmartImage({ src, alt, width, height, fill, className, sizes, pr
   }
 
   const onError = () => setFailedSrc(effectiveSrc);
-
-  if (isCloudinaryUrl(effectiveSrc)) {
-    return (
-      <CldImage
-        src={effectiveSrc}
-        alt={alt}
-        {...(width !== undefined ? { width } : {})}
-        {...(height !== undefined ? { height } : {})}
-        {...(fill ? { fill: true } : {})}
-        {...(className ? { className } : {})}
-        {...(sizes ? { sizes } : {})}
-        {...(priority ? { priority: true } : {})}
-        {...(style ? { style } : {})}
-        onError={onError}
-      />
-    );
-  }
 
   const isLocalApi = effectiveSrc.startsWith('/api/');
   const isDataUrl = effectiveSrc.startsWith('data:');

@@ -5,7 +5,9 @@ import { OrderRecord } from '@/context/CartContext';
 
 const SOCKET_URL =
   process.env.NEXT_PUBLIC_SOCKET_URL ||
-  (process.env.NODE_ENV === 'development' ? 'http://localhost:3001' : 'http://localhost:3001');
+  // No localhost fallback in production: a visitor's browser would ask for permission
+  // to reach apps on their own phone.
+  (process.env.NODE_ENV === 'development' ? 'http://localhost:3001' : '');
 
 /** True when a socket server is configured (explicitly or locally). */
 export const isSocketEnabled = Boolean(SOCKET_URL);

@@ -13,6 +13,8 @@ interface SmartImageProps {
   className?: string;
   sizes?: string;
   priority?: boolean;
+  /** Fetch straight away, even while off screen. */
+  eager?: boolean;
   style?: React.CSSProperties;
 }
 
@@ -23,7 +25,7 @@ interface SmartImageProps {
  * If an image cannot be loaded (deleted file, disabled Cloudinary account…) a quiet
  * placeholder is shown instead of a broken-image icon.
  */
-export function SmartImage({ src, alt, width, height, fill, className, sizes, priority, style }: SmartImageProps) {
+export function SmartImage({ src, alt, width, height, fill, className, sizes, priority, eager, style }: SmartImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   // Absolute URLs of our own DB images → relative so next/image can optimize them.
@@ -61,6 +63,7 @@ export function SmartImage({ src, alt, width, height, fill, className, sizes, pr
       {...(className ? { className } : {})}
       {...(sizes ? { sizes } : {})}
       {...(priority ? { priority: true } : {})}
+      {...(eager && !priority ? { loading: 'eager' as const } : {})}
       {...(style ? { style } : {})}
       unoptimized={isDataUrl || isUnknownRemote || (isLocalApi && !effectiveSrc.startsWith('/api/images/'))}
       onError={onError}

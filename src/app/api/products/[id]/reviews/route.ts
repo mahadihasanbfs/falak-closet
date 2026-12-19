@@ -126,6 +126,7 @@ export async function POST(req: Request, { params }: RouteContext) {
 
     revalidateTag(PRODUCTS_TAG, 'max');
     revalidatePath(`/product/${product.slug}`);
+    revalidatePath(`/landing/${product.slug}`);
 
     return NextResponse.json(
       { success: true, message: 'Thank you! Your review is awaiting approval and will appear shortly.', review },

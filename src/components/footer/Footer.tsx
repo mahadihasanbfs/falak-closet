@@ -92,7 +92,7 @@ export function Footer({ identity }: { identity: SiteIdentity }) {
             <div className="absolute -inset-6 rounded-t-[999px] border border-dashed border-[#C99A2E]/30" />
             <div className="relative h-[190px] w-[150px] overflow-hidden rounded-t-[999px] border-2 border-[#C99A2E] bg-[#F3ECDA] shadow-[0_24px_50px_-24px_rgba(43,33,18,0.55)] sm:h-[250px] sm:w-[196px] lg:h-[300px] lg:w-[236px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/Logo.jpg" alt="Falak Closet" className="h-full w-full object-cover" />
+              <img src="/logo-small.jpg" alt="Falak Closet" className="h-full w-full object-cover" />
             </div>
           </div>
         </div>

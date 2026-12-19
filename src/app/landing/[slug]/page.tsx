@@ -4,16 +4,16 @@ import { notFound } from 'next/navigation';
 import { getProductBySlugOrId } from '@/lib/products';
 import { formatCurrency } from '@/lib/utils';
 import { SITE_URL, productOgImage } from '@/lib/seo';
-import ProductSkeleton from '@/components/product/ProductSkeleton';
+import LandingSkeleton from './loading';
 import LandingPageClient from './LandingPageClient';
 
-async function loadProduct(slug: string) {
-  try {
-    return await getProductBySlugOrId(slug);
-  } catch (err) {
-    console.error('[landing] lookup failed for', slug, err);
-    return null;
-  }
+// Cached on the CDN like the product page, so ad traffic costs no function time. Product saves
+// revalidate this path. Lookups are not wrapped in try/catch: a database blip must keep the
+// last good page, not cache a 404.
+export const revalidate = 3600;
+
+export async function generateStaticParams() {
+  return [];
 }
 
 export async function generateMetadata({
@@ -22,7 +22,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await loadProduct(slug);
+  const product = await getProductBySlugOrId(slug);
 
   if (!product) {
     return {
@@ -94,13 +94,13 @@ export default async function LandingPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await loadProduct(slug);
+  const product = await getProductBySlugOrId(slug);
 
   if (!product) notFound();
 
   return (
     <div>
-      <Suspense fallback={<ProductSkeleton />}>
+      <Suspense fallback={<LandingSkeleton />}>
         <LandingPageClient initialProduct={product} />
       </Suspense>
     </div>

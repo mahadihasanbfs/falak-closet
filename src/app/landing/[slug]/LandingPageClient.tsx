@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { Check, Minus, Phone, Plus, Play, Tag, X, ZoomIn } from 'lucide-react';
+import { Banknote, Check, Minus, PackageCheck, Phone, Plus, Play, Tag, Truck, X, ZoomIn } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { SmartImage } from '@/components/ui/SmartImage';
 import { ProductZoomModal } from '@/components/product/ProductZoomModal';
@@ -17,6 +17,8 @@ import {
 } from '@/lib/shipping/locationBilingual';
 
 const SHOP_PHONE = '01889020503';
+// One size for every small picture of a colour, so each photo is downloaded once and reused.
+const SWATCH_SIZES = '(max-width: 639px) 45vw, 180px';
 
 function Field({
   label,
@@ -70,7 +72,7 @@ interface LandingPageClientProps {
 }
 
 export default function LandingPageClient({ initialProduct }: LandingPageClientProps) {
-  const { placeOrder, products, freeShippingThreshold, announcement } = useCart();
+  const { placeOrder, products, freeShippingThreshold, announcement, user } = useCart();
   const { trackEvent } = useAnalytics();
   const { showToast } = useToast();
 
@@ -165,6 +167,8 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
     colorsList.length === 1 ? { [colorsList[0].name]: 1 } : {}
   );
   const [zoomed, setZoomed] = useState<{ image: string; name: string } | null>(null);
+  // Which colour the large photo at the top shows.
+  const [preview, setPreview] = useState(0);
 
   const setPickQty = (colorName: string, qty: number) => {
     setPicks((p) => {
@@ -236,8 +240,8 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
       const windowHeight = window.innerHeight;
 
       // Show after scrolling past hero, hide when reaching checkout form
-      const isPastHero = heroBottom < 100;
-      const isBeforeCheckout = checkoutTop > windowHeight - 100;
+      const isPastHero = heroBottom < windowHeight * 0.6;
+      const isBeforeCheckout = checkoutTop > windowHeight * 0.6;
 
       setShowStickyBar(isPastHero && isBeforeCheckout);
     };
@@ -300,38 +304,15 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
   // A signed-in customer gets the form filled in; everyone else orders as a guest.
   const [sessionUser, setSessionUser] = useState<any | null>(null);
 
-  // Fetch session on load and prefill shipping details if available
+  // The store context already knows who is signed in, so the page does not ask the server again.
   useEffect(() => {
-    let isMounted = true;
-    const fetchSession = async () => {
-      try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' });
-        if (!isMounted) return;
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.user) {
-            setSessionUser(data.user);
-            setFullName((prev) => prev || data.user.name || '');
-            setPhone((prev) => prev || data.user.phone || '');
-            setAddress((prev) => prev || data.user.fullAddress || '');
-          }
-        }
-      } catch {
-        // guest / offline mode
-      }
-    };
-
-    fetchSession();
-
-    const handleAuthChange = () => {
-      fetchSession();
-    };
-    window.addEventListener('falak:auth-changed', handleAuthChange);
-    return () => {
-      isMounted = false;
-      window.removeEventListener('falak:auth-changed', handleAuthChange);
-    };
-  }, []);
+    const signedIn = user as any;
+    setSessionUser(signedIn);
+    if (!signedIn) return;
+    setFullName((prev) => prev || signedIn.name || '');
+    setPhone((prev) => prev || signedIn.phone || '');
+    setAddress((prev) => prev || signedIn.fullAddress || '');
+  }, [user]);
 
   const handleSwitchAccount = async () => {
     try {
@@ -575,12 +556,6 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
   const firstRegular = regularPriceOf(colorsList[0]?.name || '');
   const heroImage = product.images?.[0] || colorsList[0]?.image || '';
   const morePiecesForFree = annAppliesHere && !isFreeDeliveryUnlocked && quantity > 0 ? annMinQty - quantity : 0;
-  const facts = [
-    ['কাপড়', product.material],
-    ['কাজ', product.workType],
-    ['রঙ', colorsList.length > 1 ? `${bn(colorsList.length)}টি` : ''],
-    ['বৈশিষ্ট্য', productFeatures.join(', ')],
-  ].filter((f): f is [string, string] => Boolean(f[1]) && f[1] !== 'N/A');
 
   const discountPercent = firstRegular > fromPrice ? Math.round(((firstRegular - fromPrice) / firstRegular) * 100) : 0;
   const headlineOffer = [
@@ -589,24 +564,25 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
     freeDeliveryLines[0] ?? '',
   ].filter(Boolean).join(' · ');
 
-  const section = 'mx-auto max-w-7xl px-4 md:px-8';
+  const section = 'mx-auto max-w-6xl px-4 md:px-6';
   const primary = 'flex h-12 items-center justify-center gap-2 rounded-full bg-[#2B2112] px-6 font-semibold text-[#F4DE9A] transition-colors hover:bg-[#3F3016] disabled:opacity-60 cursor-pointer';
+  const heading = 'text-2xl font-bold md:text-[28px]';
+  const current = colorsList[preview] ?? colorsList[0];
+  const mainImage = preview === 0 ? heroImage : current?.image || heroImage;
+  const currentQty = current ? picks[current.name] ?? 0 : 0;
+  const offerText = headlineOffer || offerLines[0] || '';
 
   return (
-    <div className="min-h-screen bg-white pb-20 text-[#2B2112] lg:pb-0 [font-family:var(--font-bengali),var(--font-sans),system-ui,sans-serif]">
-      <button
-        type="button"
-        onClick={() => scrollTo('colors')}
-        className="flex w-full cursor-pointer items-center justify-center gap-2 bg-[#2B2112] px-4 py-3 text-center text-[15px] font-bold leading-snug text-[#F4DE9A] md:text-lg"
-      >
-        <Tag className="h-5 w-5 shrink-0" />
-        <span>{headlineOffer || 'সারা বাংলাদেশে ক্যাশ অন ডেলিভারি'}</span>
-      </button>
+    <div className="min-h-screen bg-white text-[#2B2112] [font-family:var(--font-bengali),var(--font-sans),system-ui,sans-serif]">
+      <div className="flex items-center justify-center gap-2 bg-[#2B2112] px-4 py-2.5 text-center text-sm font-bold text-[#F4DE9A] md:text-base">
+        <Tag className="h-4 w-4 shrink-0" />
+        <span>{offerText || 'সারা বাংলাদেশে ক্যাশ অন ডেলিভারি'}</span>
+      </div>
 
-      <header className="border-b border-[#E0B04A]/50 bg-[#FFF9EA]">
-        <div className={`${section} flex h-[76px] items-center justify-between gap-3`}>
+      <header className="border-b border-[#E0B04A]/40 bg-[#FFF9EA]">
+        <div className={`${section} flex h-16 items-center justify-between gap-3`}>
           <Logo />
-          <a href={`tel:${SHOP_PHONE}`} className="flex h-11 items-center gap-2 rounded-full border border-[#E0B04A]/60 bg-white px-4 text-sm font-semibold tabular-nums transition-colors hover:border-[#9A7416]">
+          <a href={`tel:${SHOP_PHONE}`} className="flex h-10 items-center gap-2 text-sm font-semibold tabular-nums hover:underline">
             <Phone className="h-4 w-4 text-[#9A7416]" />
             <span className="hidden sm:inline">{SHOP_PHONE}</span>
             <span className="sm:hidden">কল করুন</span>
@@ -614,69 +590,101 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
         </div>
       </header>
 
-      {/* ── Product ── */}
-      <div className="bg-gradient-to-b from-[#FFF9EA] to-white">
-      <section id="hero-section" className={`${section} grid gap-6 py-5 md:grid-cols-2 md:items-center md:gap-12 md:py-10`}>
-        <button
-          type="button"
-          onClick={() => setZoomed({ image: heroImage, name: product.name })}
-          aria-label="ছবি বড় করে দেখুন"
-          className="relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl border border-[#E0B04A]/50 bg-stone-100"
-        >
-          <SmartImage src={heroImage} alt={product.name} fill sizes="(max-width: 767px) 100vw, 600px" className="object-cover" priority />
-        </button>
+      {/* ── Product: photo with every colour beside it, and what you need to decide ── */}
+      <div className="bg-[#FFF9EA]">
+        <section id="hero-section" className={`${section} grid gap-6 pb-8 pt-4 md:grid-cols-2 md:items-center md:gap-10 md:py-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-14`}>
+          <div className="flex min-w-0 flex-col gap-3 lg:h-[clamp(440px,calc(100dvh-190px),620px)] lg:flex-row-reverse">
+            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-stone-100 lg:h-full lg:w-auto">
+              <SmartImage key={`small-${mainImage}`} src={mainImage} alt="" fill sizes={SWATCH_SIZES} className="object-cover" eager />
+              <SmartImage key={mainImage} src={mainImage} alt={product.name} fill sizes="(max-width: 767px) 100vw, 540px" className="object-cover" priority />
+              <button
+                type="button"
+                onClick={() => setZoomed({ image: mainImage, name: current?.name || product.name })}
+                aria-label="ছবি বড় করে দেখুন"
+                className="absolute right-3 top-3 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/90"
+              >
+                <ZoomIn className="h-4 w-4" />
+              </button>
+              {colorsList.length > 1 && current && (
+                <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 rounded-full bg-white/95 py-1.5 pl-4 pr-1.5">
+                  <span className="truncate text-sm font-semibold">{current.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPickQty(current.name, currentQty > 0 ? 0 : 1)}
+                    className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-semibold ${currentQty > 0 ? 'bg-emerald-700 text-white' : 'bg-[#2B2112] text-[#F4DE9A]'}`}
+                  >
+                    {currentQty > 0 ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                    {currentQty > 0 ? 'যোগ হয়েছে' : 'এই রঙ নিন'}
+                  </button>
+                </div>
+              )}
+            </div>
 
-        <div>
-          <p className="mb-2 font-serif text-sm font-semibold uppercase tracking-[0.3em] text-[#9A7416]">Falak Closet</p>
-          <h1 className="text-balance font-serif text-2xl font-bold leading-snug md:text-4xl">{product.name}</h1>
-          <p className="mt-3 flex items-baseline gap-3">
-            <span className="text-3xl font-bold">৳{bn(fromPrice)}</span>
-            {!samePrice && <span className="text-stone-500">থেকে শুরু</span>}
-            {firstRegular > fromPrice && <span className="text-lg text-stone-400 line-through">৳{bn(firstRegular)}</span>}
-          </p>
-
-          {offerLines.length > 0 && (
-            <div className="mt-4 rounded-xl border border-[#C99A2E] bg-[#FBF3DF] p-4">
-              <p className="flex items-center gap-2 font-bold">
-                <Tag className="h-4 w-4 text-[#9A7416]" />
-                চলতি অফার
-              </p>
-              <ul className="mt-2 space-y-1 text-[15px] font-semibold text-[#6E4F0C]">
-                {offerLines.map((line) => (
-                  <li key={line} className="flex gap-2">
-                    <Check className="mt-1 h-4 w-4 shrink-0" />
-                    {line}
+            {colorsList.length > 1 && (
+              <ul className="flex min-w-0 gap-2 overflow-x-auto p-0.5 [scrollbar-width:none] lg:w-[68px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden">
+                {colorsList.map((col, i) => (
+                  <li key={col.name} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPreview(i)}
+                      aria-label={`${col.name} দেখুন`}
+                      aria-current={i === preview}
+                      className={`relative block h-[72px] w-[60px] cursor-pointer overflow-hidden rounded-lg bg-stone-100 lg:h-[76px] lg:w-16 ${i === preview ? 'ring-2 ring-[#2B2112]' : 'opacity-75 hover:opacity-100'}`}
+                    >
+                      <SmartImage src={col.image} alt="" fill sizes={SWATCH_SIZES} className="object-cover" eager />
+                    </button>
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
+            )}
+          </div>
 
-          {product.description && <p className="mt-4 line-clamp-4 max-w-[60ch] leading-relaxed text-stone-600">{product.description}</p>}
+          <div className="min-w-0">
+            <p className="font-serif text-xs font-semibold uppercase tracking-[0.35em] text-[#9A7416]">Falak Closet</p>
+            <h1 className="mt-2 text-balance font-serif text-3xl font-bold leading-tight lg:text-[44px]">{product.name}</h1>
+            <p className="mt-3 text-[15px] text-stone-600">
+              {[product.material, product.workType, colorsList.length > 1 ? `${bn(colorsList.length)}টি রঙ` : ''].filter((v) => v && v !== 'N/A').join('  ·  ')}
+            </p>
 
-          {facts.length > 0 && (
-            <dl className="mt-5 divide-y divide-stone-200 border-y border-stone-200 text-sm">
-              {facts.map(([term, value]) => (
-                <div key={term} className="flex gap-4 py-2.5">
-                  <dt className="w-20 shrink-0 text-stone-500">{term}</dt>
-                  <dd>{value}</dd>
-                </div>
+            <p className="mt-5 flex items-baseline gap-3">
+              <span className="text-4xl font-bold">৳{bn(fromPrice)}</span>
+              {!samePrice && <span className="text-stone-500">থেকে শুরু</span>}
+              {firstRegular > fromPrice && <span className="text-xl text-stone-400 line-through">৳{bn(firstRegular)}</span>}
+            </p>
+
+            {offerText && (
+              <p className="mt-4 flex items-start gap-3 border-y border-dashed border-[#C99A2E] py-3 font-bold text-[#6E4F0C]">
+                <Tag className="mt-1 h-4 w-4 shrink-0" />
+                {offerText}
+              </p>
+            )}
+
+            {product.description && <p className="mt-4 line-clamp-3 max-w-[58ch] leading-relaxed text-stone-600">{product.description}</p>}
+
+            <button type="button" onClick={() => scrollTo('colors')} className={`${primary} mt-6 h-14 w-full text-lg`}>
+              রঙ বেছে অর্ডার করুন
+            </button>
+
+            <ul className="mt-6 grid grid-cols-3 divide-x divide-[#E0B04A]/40 text-center text-xs font-semibold leading-snug sm:text-sm">
+              {[
+                { icon: Banknote, text: 'ক্যাশ অন ডেলিভারি' },
+                { icon: Truck, text: '২–৩ দিনে ডেলিভারি' },
+                { icon: PackageCheck, text: 'দেখে টাকা দিন' },
+              ].map(({ icon: Icon, text }) => (
+                <li key={text} className="flex flex-col items-center gap-2 px-2">
+                  <Icon className="h-6 w-6 text-[#9A7416]" strokeWidth={1.5} />
+                  {text}
+                </li>
               ))}
-            </dl>
-          )}
-
-          <button type="button" onClick={() => scrollTo('colors')} className={`${primary} mt-6 w-full md:w-auto md:px-12`}>
-            রঙ বেছে অর্ডার করুন
-          </button>
-          <p className="mt-3 text-sm text-stone-500">ক্যাশ অন ডেলিভারি। ২–৩ দিনে পৌঁছাবে। পার্সেল দেখে টাকা দিন।</p>
-        </div>
-      </section>
+            </ul>
+          </div>
+        </section>
       </div>
 
       {hasVideo && (
-        <section className="border-t border-[#E0B04A]/40 bg-[#FFF9EA] py-8">
+        <section className="bg-[#2B2112] py-10 text-white md:py-14">
           <div className={`${section} flex flex-col items-center`}>
-            <h2 className="text-xl font-bold after:mt-1.5 after:block after:h-0.5 after:w-10 after:bg-[#C99A2E] after:mx-auto">ভিডিওতে দেখুন</h2>
+            <h2 className={`${heading} text-[#F4DE9A]`}>ভিডিওতে দেখুন</h2>
             <div className={`relative mt-4 w-full overflow-hidden rounded-lg bg-black ${isShort ? 'aspect-[9/16] max-w-[320px]' : 'aspect-video max-w-3xl'}`}>
               {isYouTube && youTubeEmbedUrl ? (
                 videoStarted ? (
@@ -706,95 +714,102 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
         </section>
       )}
 
-      {/* ── Order: choose on the left, confirm on the right ── */}
-      <section id="colors" className="scroll-mt-2 border-t border-stone-200">
-        <div className={`${section} grid gap-10 py-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start`}>
-          <div>
-            <h2 className="text-xl font-bold after:mt-1.5 after:block after:h-0.5 after:w-10 after:bg-[#C99A2E]">১. রঙ বেছে নিন</h2>
-            <p className="mt-1 text-sm text-stone-500">যত খুশি রঙ নিন। প্রতিটির নিচে পরিমাণ বাড়ানো-কমানো যাবে।</p>
+      {/* ── Choose colours ── */}
+      <section id="colors" className="scroll-mt-2 py-10 md:py-14">
+        <div className={section}>
+          <h2 className={`${heading} text-center`}>১. রঙ বেছে নিন</h2>
+          <p className="mt-2 text-center text-stone-500">যত খুশি রঙ নিন, প্রতিটির পরিমাণ আলাদা করে দিন।</p>
 
-            <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 xl:grid-cols-4">
-              {colorsList.map((col) => {
-                const qty = picks[col.name] ?? 0;
-                return (
-                  <li key={col.name} className="flex flex-col">
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setPickQty(col.name, qty > 0 ? 0 : 1)}
-                        aria-pressed={qty > 0}
-                        aria-label={`${col.name} ${qty > 0 ? 'বাদ দিন' : 'যোগ করুন'}`}
-                        className={`relative block aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-lg bg-stone-100 ${qty > 0 ? 'ring-2 ring-[#2B2112] ring-offset-2' : ''}`}
-                      >
-                        <SmartImage src={col.image} alt={col.name} fill sizes="(max-width: 639px) 50vw, 260px" className="object-cover" />
-                        {qty > 0 && (
-                          <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#2B2112] text-white">
-                            <Check className="h-4 w-4" />
-                          </span>
-                        )}
+          <ul className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-6">
+            {colorsList.map((col) => {
+              const qty = picks[col.name] ?? 0;
+              return (
+                <li key={col.name} className="flex w-[calc(50%-0.5rem)] flex-col sm:w-[calc(33.333%-0.7rem)] md:w-[calc(25%-0.75rem)] lg:w-[calc(16.666%-0.84rem)]">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setPickQty(col.name, qty > 0 ? 0 : 1)}
+                      aria-pressed={qty > 0}
+                      aria-label={`${col.name} ${qty > 0 ? 'বাদ দিন' : 'যোগ করুন'}`}
+                      className={`relative block aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-xl bg-stone-100 ${qty > 0 ? 'ring-2 ring-[#2B2112] ring-offset-2' : ''}`}
+                    >
+                      <SmartImage src={col.image} alt={col.name} fill sizes={SWATCH_SIZES} className="object-cover" />
+                      {qty > 0 && (
+                        <span className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#2B2112] text-[#F4DE9A]">
+                          <Check className="h-4 w-4" />
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setZoomed({ image: col.image, name: col.name })}
+                      aria-label={`${col.name} বড় করে দেখুন`}
+                      className="absolute right-2 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/90"
+                    >
+                      <ZoomIn className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <p className="mt-2 truncate text-center text-sm font-semibold">{col.name}</p>
+                  {!samePrice && <p className="text-center text-sm text-stone-500">৳{bn(unitPriceOf(col.name))}</p>}
+
+                  {qty === 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setPickQty(col.name, 1)}
+                      className="mt-2 h-10 cursor-pointer rounded-full border border-stone-300 text-sm font-semibold transition-colors hover:border-[#2B2112] hover:bg-[#FFF9EA]"
+                    >
+                      যোগ করুন
+                    </button>
+                  ) : (
+                    <div className="mt-2 flex h-10 items-center justify-between rounded-full bg-[#2B2112] text-[#F4DE9A]">
+                      <button type="button" onClick={() => setPickQty(col.name, qty - 1)} aria-label={`${col.name} একটি কমান`} className="flex h-full w-11 cursor-pointer items-center justify-center">
+                        <Minus className="h-4 w-4" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setZoomed({ image: col.image, name: col.name })}
-                        aria-label={`${col.name} বড় করে দেখুন`}
-                        className="absolute right-2 top-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90"
-                      >
-                        <ZoomIn className="h-4 w-4" />
+                      <span className="font-bold" aria-live="polite">{bn(qty)}</span>
+                      <button type="button" onClick={() => setPickQty(col.name, qty + 1)} aria-label={`${col.name} একটি বাড়ান`} className="flex h-full w-11 cursor-pointer items-center justify-center">
+                        <Plus className="h-4 w-4" />
                       </button>
                     </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </section>
 
-                    <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
-                      <span className="h-3 w-3 shrink-0 rounded-full border border-black/15" style={{ backgroundColor: col.hex }} />
-                      <span className="truncate">{col.name}</span>
-                    </p>
-                    {!samePrice && <p className="text-sm text-stone-500">৳{bn(unitPriceOf(col.name))}</p>}
+      {/* ── Confirm: what was chosen on the left, where to send it on the right ── */}
+      <section id="checkout-form" className="scroll-mt-2 border-y border-[#E0B04A]/40 bg-[#FFF9EA] py-10 md:py-14">
+        <div className={section}>
+          <h2 className={`${heading} text-center`}>২. অর্ডার কনফার্ম করুন</h2>
 
-                    {qty === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => setPickQty(col.name, 1)}
-                        className="mt-2 h-11 cursor-pointer rounded-lg border border-stone-300 text-sm font-semibold transition-colors hover:border-[#2B2112]"
-                      >
-                        যোগ করুন
-                      </button>
-                    ) : (
-                      <div className="mt-2 flex h-11 items-center justify-between rounded-lg bg-[#2B2112] text-white">
-                        <button type="button" onClick={() => setPickQty(col.name, qty - 1)} aria-label={`${col.name} একটি কমান`} className="flex h-full w-12 cursor-pointer items-center justify-center">
-                          <Minus className="h-4 w-4" />
-                        </button>
-                        <span className="font-bold" aria-live="polite">{bn(qty)}</span>
-                        <button type="button" onClick={() => setPickQty(col.name, qty + 1)} aria-label={`${col.name} একটি বাড়ান`} className="flex h-full w-12 cursor-pointer items-center justify-center">
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          <div id="checkout-form" className="scroll-mt-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
-            <form onSubmit={handleOrderSubmit} className="space-y-4 rounded-2xl border border-[#E0B04A]/60 bg-[#FFFDF6] p-4 md:p-5">
-              <h2 className="text-xl font-bold">২. অর্ডার দিন</h2>
+          <div className="mt-8 grid gap-5 lg:grid-cols-2 lg:gap-6">
+            <div className="flex flex-col rounded-2xl bg-white p-5 md:p-6">
+              <h3 className="text-lg font-bold">আপনার অর্ডার</h3>
 
               {pickLines.length === 0 ? (
-                <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-600">
-                  এখনো কোনো রঙ বাছা হয়নি।{' '}
-                  <button type="button" onClick={() => scrollTo('colors')} className="cursor-pointer font-semibold underline lg:hidden">
+                <div className="my-4 flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-stone-300 p-8 text-center">
+                  <p className="text-stone-600">এখনো কোনো রঙ বাছা হয়নি।</p>
+                  <button type="button" onClick={() => scrollTo('colors')} className="h-10 cursor-pointer rounded-full border border-[#2B2112] px-5 text-sm font-semibold">
                     রঙ বেছে নিন
                   </button>
-                </p>
+                </div>
               ) : (
-                <ul className="divide-y divide-stone-200 border-y border-stone-200 text-sm">
+                <ul className="mt-2 flex-1 divide-y divide-stone-200">
                   {pickLines.map((l) => (
-                    <li key={l.name} className="flex items-center gap-3 py-2">
-                      <span className="h-3 w-3 shrink-0 rounded-full border border-black/15" style={{ backgroundColor: l.hex || '#E5E7EB' }} />
-                      <span className="min-w-0 flex-1 truncate">
-                        {l.name} × {bn(l.qty)}
+                    <li key={l.name} className="flex items-center gap-3 py-3">
+                      <span className="relative h-16 w-[52px] shrink-0 overflow-hidden rounded-lg bg-stone-100">
+                        <SmartImage src={colorsList.find((c) => c.name === l.name)?.image || ''} alt="" fill sizes={SWATCH_SIZES} className="object-cover" />
                       </span>
-                      <span className="font-semibold">৳{bn(l.unit * l.qty)}</span>
-                      <button type="button" onClick={() => setPickQty(l.name, 0)} aria-label={`${l.name} বাদ দিন`} className="cursor-pointer p-1 text-stone-400 hover:text-rose-700">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{l.name}</span>
+                        <span className="text-sm text-stone-500">
+                          {bn(l.qty)} × ৳{bn(l.unit)}
+                        </span>
+                      </span>
+                      <span className="font-bold">৳{bn(l.unit * l.qty)}</span>
+                      <button type="button" onClick={() => setPickQty(l.name, 0)} aria-label={`${l.name} বাদ দিন`} className="cursor-pointer p-2 text-stone-400 hover:text-rose-700">
                         <X className="h-4 w-4" />
                       </button>
                     </li>
@@ -802,22 +817,11 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
                 </ul>
               )}
 
-              {morePiecesForFree > 0 && <p className="text-sm font-semibold text-[#8A6410]">আর {bn(morePiecesForFree)}টি নিলে ডেলিভারি ফ্রি।</p>}
-
-              {sessionUser && (
-                <p className="text-sm text-stone-600">
-                  {sessionUser.name || 'আপনার'} অ্যাকাউন্টে অর্ডার হবে।{' '}
-                  <button type="button" onClick={handleSwitchAccount} className="cursor-pointer underline">
-                    লগ আউট
-                  </button>
-                </p>
+              {morePiecesForFree > 0 && (
+                <p className="mb-3 rounded-lg bg-[#FBF3DF] px-3 py-2 text-sm font-semibold text-[#6E4F0C]">আর {bn(morePiecesForFree)}টি নিলে ডেলিভারি ফ্রি।</p>
               )}
 
-              <Field label="আপনার নাম" name="fullName" value={fullName} autoComplete="name" onChange={(e) => { setFullName(e.target.value); if (formError) setFormError(''); }} />
-              <Field label="মোবাইল নম্বর" name="phone" type="tel" value={phone} placeholder="01XXXXXXXXX" autoComplete="tel-national" inputMode="tel" pattern="01[0-9]{9}" maxLength={11} onChange={(e) => { setPhone(e.target.value); if (formError) setFormError(''); }} />
-              <Field label="পুরো ঠিকানা" name="street" value={address} placeholder="বাড়ি, রোড, এলাকা, থানা, জেলা" autoComplete="street-address" onChange={(e) => { setAddress(e.target.value); if (formError) setFormError(''); }} />
-
-              <dl className="space-y-1.5 text-sm">
+              <dl className="space-y-1.5 border-t border-stone-200 pt-3 text-[15px]">
                 <div className="flex justify-between">
                   <dt className="text-stone-500">পণ্যের দাম</dt>
                   <dd>৳{bn(subtotal)}</dd>
@@ -832,12 +836,29 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
                   <dt className="text-stone-500">ডেলিভারি চার্জ {parsedAddress.isRecognized ? `(${parsedAddress.badgeLabelBn})` : ''}</dt>
                   <dd className="shrink-0">{deliveryFee === 0 ? 'ফ্রি' : `৳${bn(deliveryFee)}`}</dd>
                 </div>
-                <div className="flex justify-between border-t border-stone-200 pt-2 text-lg font-bold">
+                <div className="flex justify-between border-t border-stone-200 pt-2 text-xl font-bold">
                   <dt>মোট</dt>
                   <dd>{quantity > 0 ? `৳${bn(totalPayable)}` : '—'}</dd>
                 </div>
               </dl>
-              <p className="text-xs text-stone-500">ঢাকায় ৳৮০, ঢাকার আশেপাশে ৳১০০, ঢাকার বাইরে ৳১৫০।</p>
+              <p className="mt-2 text-xs text-stone-500">ঢাকায় ৳৮০, ঢাকার আশেপাশে ৳১০০, ঢাকার বাইরে ৳১৫০।</p>
+            </div>
+
+            <form onSubmit={handleOrderSubmit} className="space-y-4 rounded-2xl bg-white p-5 md:p-6">
+              <h3 className="text-lg font-bold">কোথায় পাঠাব?</h3>
+
+              {sessionUser && (
+                <p className="text-sm text-stone-600">
+                  {sessionUser.name || 'আপনার'} অ্যাকাউন্টে অর্ডার হবে।{' '}
+                  <button type="button" onClick={handleSwitchAccount} className="cursor-pointer underline">
+                    লগ আউট
+                  </button>
+                </p>
+              )}
+
+              <Field label="আপনার নাম" name="fullName" value={fullName} autoComplete="name" onChange={(e) => { setFullName(e.target.value); if (formError) setFormError(''); }} />
+              <Field label="মোবাইল নম্বর" name="phone" type="tel" value={phone} placeholder="01XXXXXXXXX" autoComplete="tel-national" inputMode="tel" pattern="01[0-9]{9}" maxLength={11} onChange={(e) => { setPhone(e.target.value); if (formError) setFormError(''); }} />
+              <Field label="পুরো ঠিকানা" name="street" value={address} placeholder="বাড়ি, রোড, এলাকা, থানা, জেলা" autoComplete="street-address" onChange={(e) => { setAddress(e.target.value); if (formError) setFormError(''); }} />
 
               {formError && (
                 <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-700">
@@ -845,8 +866,8 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
                 </p>
               )}
 
-              <button type="submit" disabled={isSubmitting} className={`${primary} w-full`}>
-                {isSubmitting ? 'অর্ডার যাচ্ছে…' : 'অর্ডার কনফার্ম করুন'}
+              <button type="submit" disabled={isSubmitting} className={`${primary} h-14 w-full text-lg`}>
+                {isSubmitting ? 'অর্ডার যাচ্ছে…' : `অর্ডার কনফার্ম করুন${quantity > 0 ? ` · ৳${bn(totalPayable)}` : ''}`}
               </button>
               <p className="text-center text-sm text-stone-500">
                 ক্যাশ অন ডেলিভারি ·{' '}
@@ -862,7 +883,7 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
       {approvedReviews.length > 0 && (
         <section className="border-t border-stone-200">
           <div className={`${section} py-8`}>
-            <h2 className="text-xl font-bold after:mt-1.5 after:block after:h-0.5 after:w-10 after:bg-[#C99A2E]">ক্রেতাদের মতামত</h2>
+            <h2 className={heading}>ক্রেতাদের মতামত</h2>
             <ul className="mt-4 grid gap-x-10 gap-y-5 md:grid-cols-2">
               {approvedReviews.map((rev, index) => (
                 <li key={rev.id || index} className="border-b border-stone-200 pb-4">
@@ -876,10 +897,18 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
         </section>
       )}
 
-      <section className="border-t border-stone-200">
-        <div className="mx-auto max-w-3xl px-4 py-8">
-          <h2 className="text-xl font-bold after:mt-1.5 after:block after:h-0.5 after:w-10 after:bg-[#C99A2E]">প্রশ্ন ও উত্তর</h2>
-          <div className="mt-3 divide-y divide-stone-200 border-y border-stone-200">
+      <section className="py-10 md:py-14">
+        <div className={`${section} grid gap-5 lg:grid-cols-[1fr_2fr] lg:gap-12`}>
+          <div>
+            <h2 className={heading}>প্রশ্ন ও উত্তর</h2>
+            <p className="mt-2 text-stone-500">
+              আরও কিছু জানতে কল করুন{' '}
+              <a href={`tel:${SHOP_PHONE}`} className="font-semibold text-[#2B2112] underline">
+                {SHOP_PHONE}
+              </a>
+            </p>
+          </div>
+          <div className="divide-y divide-stone-200 border-y border-stone-200">
             {faqItems.map((item) => (
               <details key={item.q} className="group">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 font-semibold [&::-webkit-details-marker]:hidden">
@@ -894,16 +923,19 @@ export default function LandingPageClient({ initialProduct }: LandingPageClientP
         </div>
       </section>
 
-      {/* Phone and tablet: the order total stays in reach */}
+      {/* The order total follows the buyer until the form is on screen */}
       {showStickyBar && (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-4 border-t border-stone-200 bg-white px-4 py-3 lg:hidden">
-          <p className="leading-tight">
-            <span className="block text-xs text-stone-500">{quantity > 0 ? `${bn(quantity)}টি বেছেছেন` : 'দাম'}</span>
-            <span className="text-lg font-bold">৳{bn(quantity > 0 ? totalPayable : fromPrice)}</span>
-          </p>
-          <button type="button" onClick={() => scrollTo(quantity > 0 ? 'checkout-form' : 'colors')} className={`${primary} flex-1`}>
-            {quantity > 0 ? 'অর্ডার দিন' : 'রঙ বেছে নিন'}
-          </button>
+        <div className={`fixed inset-x-0 bottom-0 z-40 border-t border-[#E0B04A]/50 bg-white py-3 shadow-[0_-8px_24px_rgba(43,33,18,0.08)] ${quantity === 0 ? 'lg:hidden' : ''}`}>
+          <div className={`${section} flex items-center gap-4 lg:justify-end lg:pr-24 xl:pr-6`}>
+            <p className="leading-tight lg:mr-auto">
+              <span className="block text-xs text-stone-500">{quantity > 0 ? `${bn(quantity)}টি বেছেছেন` : 'দাম'}</span>
+              <span className="text-xl font-bold">৳{bn(quantity > 0 ? totalPayable : fromPrice)}</span>
+            </p>
+            {morePiecesForFree > 0 && <p className="hidden text-sm font-semibold text-[#6E4F0C] md:block">আর {bn(morePiecesForFree)}টি নিলে ডেলিভারি ফ্রি</p>}
+            <button type="button" onClick={() => scrollTo(quantity > 0 ? 'checkout-form' : 'colors')} className={`${primary} flex-1 lg:flex-none lg:px-12`}>
+              {quantity > 0 ? 'অর্ডার দিন' : 'রঙ বেছে নিন'}
+            </button>
+          </div>
         </div>
       )}
 

@@ -18,7 +18,10 @@ function errorMessage(err: unknown) {
 
 function bustCache(slug: string | null) {
   revalidateTag(PRODUCTS_TAG, 'max');
-  if (slug) revalidatePath(`/product/${slug}`);
+  if (slug) {
+    revalidatePath(`/product/${slug}`);
+    revalidatePath(`/landing/${slug}`);
+  }
 }
 
 interface AdminReview {

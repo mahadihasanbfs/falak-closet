@@ -1,19 +1,11 @@
 import React, { Suspense } from 'react';
 import { Metadata } from 'next';
-import { Fraunces } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { getProductBySlugOrId } from '@/lib/products';
 import { formatCurrency } from '@/lib/utils';
 import { SITE_URL, productOgImage } from '@/lib/seo';
 import ProductSkeleton from '@/components/product/ProductSkeleton';
 import LandingPageClient from './LandingPageClient';
-
-const fraunces = Fraunces({
-  variable: '--lp-display',
-  subsets: ['latin'],
-  weight: ['600', '800'],
-  display: 'swap',
-});
 
 async function loadProduct(slug: string) {
   try {
@@ -107,7 +99,7 @@ export default async function LandingPage({
   if (!product) notFound();
 
   return (
-    <div className={fraunces.variable}>
+    <div>
       <Suspense fallback={<ProductSkeleton />}>
         <LandingPageClient initialProduct={product} />
       </Suspense>
